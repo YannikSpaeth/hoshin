@@ -6,6 +6,17 @@ Any fresh agent session can take on a role through a small skill. The MCP server
 
 Status: early. Nothing is stable yet.
 
+## Development
+
+Requires Node.js 24+.
+
+```bash
+npm install
+npm run typecheck
+npm run build
+npm test
+```
+
 ## License
 
 MIT
