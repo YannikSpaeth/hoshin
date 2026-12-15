@@ -5,6 +5,13 @@ import { normalizeIdentifier } from "./paths.ts";
 export const STATE_KINDS = ["open", "parked", "closed"] as const;
 export type StateKind = (typeof STATE_KINDS)[number];
 
+export const DEFAULT_STATE_IDS = {
+  open: "00000000-0000-4000-8000-000000000001",
+  parked: "00000000-0000-4000-8000-000000000002",
+  done: "00000000-0000-4000-8000-000000000003",
+  dropped: "00000000-0000-4000-8000-000000000004",
+} as const;
+
 export interface State {
   readonly id: string;
   readonly projectId: string | null;

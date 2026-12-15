@@ -4,15 +4,16 @@ import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import {
-  CORE_MIGRATIONS,
-  CORE_MODULE_NAME,
+  createProject,
+  getProjectById,
+  loadDefaultMigrations,
   loadMigrationsFromDir,
   openDatabase,
-  type ModuleMigrationSet,
+  type Migration,
 } from "../src/index.ts";
 
 describe("core database and sequential migrations", () => {
-  it("creates a fresh database file on disk and applies core migrations cleanly", () => {
+  it("creates a fresh database file on disk and applies default migrations cleanly", () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "hoshin-mig-"));
     const dbPath = path.join(tmpDir, "nested", "hoshin.db");
 
@@ -20,7 +21,7 @@ describe("core database and sequential migrations", () => {
       const store = openDatabase({ dbPath });
       try {
         assert.equal(fs.existsSync(dbPath), true);
-        const applied = store.getAppliedMigrations(CORE_MODULE_NAME);
+        const applied = store.getAppliedMigrations();
         assert.equal(applied.length, 1);
         assert.equal(applied[0]?.id, "0001_initial_core");
       } finally {
@@ -34,100 +35,107 @@ describe("core database and sequential migrations", () => {
   it("treats re-running migrations on an already-current database as a safe no-op", () => {
     const store = openDatabase({ dbPath: ":memory:" });
     try {
-      const secondRun = store.applyMigrations(CORE_MIGRATIONS);
+      const secondRun = store.applyMigrations(loadDefaultMigrations());
       assert.deepEqual(secondRun, []);
-      assert.equal(store.getAppliedMigrations(CORE_MODULE_NAME).length, 1);
+      assert.equal(store.getAppliedMigrations().length, 1);
     } finally {
       store.close();
     }
   });
 
-  it("applies module migrations in strict sequential order and supports incremental upgrades", () => {
-    const store = openDatabase({ dbPath: ":memory:" });
+  it("applies incremental chronological migrations while preserving existing data", () => {
+    const baseMigrations = loadDefaultMigrations();
+    const store = openDatabase({ dbPath: ":memory:", migrations: baseMigrations });
+
     try {
-      const v1: ModuleMigrationSet = {
-        module: "proposals",
-        migrations: [
-          {
-            id: "0001_create_proposals",
-            sql: `
-              CREATE TABLE proposals (
-                id TEXT PRIMARY KEY,
-                project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-                title TEXT NOT NULL
-              );
-            `,
-          },
-        ],
-      };
+      const project = createProject(store.db, {
+        name: "Hoshin",
+        description: "Created on migration 0001",
+      });
 
-      const firstApplied = store.applyMigrations(v1);
+      const v2Migrations: Migration[] = [
+        ...baseMigrations,
+        {
+          id: "0002_proposals_create",
+          sql: `
+            CREATE TABLE proposals (
+              id TEXT PRIMARY KEY,
+              project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+              title TEXT NOT NULL
+            );
+          `,
+        },
+        {
+          id: "0003_proposals_add_summary",
+          sql: "ALTER TABLE proposals ADD COLUMN summary TEXT;",
+        },
+      ];
+
+      const newlyApplied = store.applyMigrations(v2Migrations);
       assert.deepEqual(
-        firstApplied.map((m) => m.id),
-        ["0001_create_proposals"],
+        newlyApplied.map((m) => m.id),
+        ["0002_proposals_create", "0003_proposals_add_summary"],
       );
 
-      const v2: ModuleMigrationSet = {
-        module: "proposals",
-        migrations: [
-          ...v1.migrations,
-          {
-            id: "0002_add_summary",
-            sql: "ALTER TABLE proposals ADD COLUMN summary TEXT;",
-          },
-        ],
-      };
-
-      const secondApplied = store.applyMigrations(v2);
       assert.deepEqual(
-        secondApplied.map((m) => m.id),
-        ["0002_add_summary"],
+        store.getAppliedMigrations().map((m) => m.id),
+        ["0001_initial_core", "0002_proposals_create", "0003_proposals_add_summary"],
       );
 
-      const allApplied = store.getAppliedMigrations("proposals");
-      assert.deepEqual(
-        allApplied.map((m) => m.id),
-        ["0001_create_proposals", "0002_add_summary"],
-      );
+      // Existing data from 0001 survives and can be referenced by new tables
+      const preserved = getProjectById(store.db, project.id);
+      assert.equal(preserved?.name, "Hoshin");
+      assert.equal(preserved?.description, "Created on migration 0001");
+
+      store.db
+        .prepare("INSERT INTO proposals (id, project_id, title, summary) VALUES (?, ?, ?, ?)")
+        .run("prop-1", project.id, "First proposal", "Preserved across upgrade");
+
+      const row = store.db
+        .prepare("SELECT title, summary FROM proposals WHERE id = ?")
+        .get("prop-1") as { title: string; summary: string } | undefined;
+      assert.equal(row?.title, "First proposal");
+      assert.equal(row?.summary, "Preserved across upgrade");
     } finally {
       store.close();
     }
   });
 
-  it("rejects out-of-order, gapped, or malformed migration IDs", () => {
+  it("rejects out-of-order, gapped, malformed, or history-mismatched migration IDs", () => {
     const store = openDatabase({ dbPath: ":memory:" });
     try {
       assert.throws(
         () =>
-          store.applyMigrations({
-            module: "demo",
-            migrations: [
-              { id: "0002_second", sql: "CREATE TABLE t1 (id TEXT);" },
-              { id: "0001_first", sql: "CREATE TABLE t2 (id TEXT);" },
-            ],
-          }),
+          store.applyMigrations([
+            { id: "0002_second", sql: "CREATE TABLE t1 (id TEXT);" },
+            { id: "0001_first", sql: "CREATE TABLE t2 (id TEXT);" },
+          ]),
         /Out-of-order migration/,
       );
 
       assert.throws(
         () =>
-          store.applyMigrations({
-            module: "demo",
-            migrations: [
-              { id: "0001_first", sql: "CREATE TABLE t1 (id TEXT);" },
-              { id: "0003_gap", sql: "CREATE TABLE t2 (id TEXT);" },
-            ],
-          }),
+          store.applyMigrations([
+            { id: "0001_initial_core", sql: "SELECT 1;" },
+            { id: "0003_gap", sql: "CREATE TABLE t2 (id TEXT);" },
+          ]),
         /Out-of-order migration/,
       );
 
       assert.throws(
         () =>
-          store.applyMigrations({
-            module: "demo",
-            migrations: [{ id: "1_bad_format", sql: "CREATE TABLE t1 (id TEXT);" }],
-          }),
+          store.applyMigrations([
+            { id: "1_bad_format", sql: "CREATE TABLE t1 (id TEXT);" },
+          ]),
         /Invalid migration id/,
+      );
+
+      assert.throws(
+        () =>
+          store.applyMigrations([
+            { id: "0001_renamed_core", sql: "SELECT 1;" },
+          ]),
+        /Migration history mismatch/,
       );
     } finally {
       store.close();
@@ -135,24 +143,27 @@ describe("core database and sequential migrations", () => {
   });
 
   it("rolls back a failing migration atomically without recording it", () => {
-    const store = openDatabase({ dbPath: ":memory:" });
+    const baseMigrations = loadDefaultMigrations();
+    const store = openDatabase({ dbPath: ":memory:", migrations: baseMigrations });
+
     try {
       assert.throws(() =>
-        store.applyMigrations({
-          module: "broken",
-          migrations: [
-            {
-              id: "0001_partial_fail",
-              sql: `
-                CREATE TABLE should_not_exist (id TEXT PRIMARY KEY);
-                INSERT INTO non_existent_table VALUES ('boom');
-              `,
-            },
-          ],
-        }),
+        store.applyMigrations([
+          ...baseMigrations,
+          {
+            id: "0002_partial_fail",
+            sql: `
+              CREATE TABLE should_not_exist (id TEXT PRIMARY KEY);
+              INSERT INTO non_existent_table VALUES ('boom');
+            `,
+          },
+        ]),
       );
 
-      assert.deepEqual(store.getAppliedMigrations("broken"), []);
+      assert.deepEqual(
+        store.getAppliedMigrations().map((m) => m.id),
+        ["0001_initial_core"],
+      );
       const tableCheck = store.db
         .prepare(
           "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'should_not_exist'",
@@ -164,7 +175,7 @@ describe("core database and sequential migrations", () => {
     }
   });
 
-  it("loads sequential .sql migration files from a directory and rejects invalid names", () => {
+  it("loads sequential .sql migration files from a directory and rejects gaps", () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "hoshin-sqldir-"));
     try {
       fs.writeFileSync(
@@ -177,16 +188,16 @@ describe("core database and sequential migrations", () => {
       );
       fs.writeFileSync(path.join(tmpDir, "README.txt"), "ignored non-sql file\n");
 
-      const loaded = loadMigrationsFromDir("sample", tmpDir);
+      const loaded = loadMigrationsFromDir(tmpDir);
       assert.deepEqual(
-        loaded.migrations.map((m) => m.id),
+        loaded.map((m) => m.id),
         ["0001_create_items", "0002_add_note"],
       );
 
-      const store = openDatabase({ dbPath: ":memory:", modules: [loaded] });
+      const store = openDatabase({ dbPath: ":memory:", migrations: loaded });
       try {
         assert.deepEqual(
-          store.getAppliedMigrations("sample").map((m) => m.id),
+          store.getAppliedMigrations().map((m) => m.id),
           ["0001_create_items", "0002_add_note"],
         );
       } finally {
@@ -194,7 +205,7 @@ describe("core database and sequential migrations", () => {
       }
 
       fs.writeFileSync(path.join(tmpDir, "0004_skipped_gap.sql"), "SELECT 1;\n");
-      assert.throws(() => loadMigrationsFromDir("sample", tmpDir), /Out-of-order migration/);
+      assert.throws(() => loadMigrationsFromDir(tmpDir), /Out-of-order migration/);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }

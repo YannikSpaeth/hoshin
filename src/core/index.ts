@@ -1,17 +1,15 @@
 export const APP_NAME = "hoshin";
 
-export { CORE_MIGRATIONS, CORE_MODULE_NAME, DEFAULT_STATE_IDS } from "./core-migrations.ts";
 export { HoshinDatabase, openDatabase, type OpenDatabaseOptions } from "./database.ts";
 export {
-  applyModuleMigrations,
+  applyMigrations,
   ensureMigrationsTable,
   getAppliedMigrations,
+  loadDefaultMigrations,
   loadMigrationsFromDir,
-  loadModuleMigrations,
-  validateMigrationSet,
+  validateMigrations,
   type AppliedMigration,
   type Migration,
-  type ModuleMigrationSet,
 } from "./migrations.ts";
 export {
   DB_PATH_ENV_VAR,
@@ -40,6 +38,7 @@ export {
 } from "./projects.ts";
 export {
   createState,
+  DEFAULT_STATE_IDS,
   getStateByName,
   listStates,
   STATE_KINDS,

@@ -34,9 +34,9 @@ Pull requests are squash-merged, so the PR title becomes the commit message on `
 
 ## Schema migrations
 
-- Place `.sql` migrations in `migrations/core/` (for core tables) or `migrations/<module>/` (for module tables).
-- Use sequential 4-digit prefixes (`0001_...sql`, `0002_...sql`).
-- Both `src/` and compiled `dist/` load directly from `migrations/`.
+- Add new `.sql` migrations directly under `migrations/` using the next sequential 4-digit prefix (e.g. `0002_proposals_create.sql`).
+- Never modify an already-merged migration file.
+- Before merging a PR that adds a migration, update the branch with the latest `main` and re-run all tests so the full migration sequence is verified end to end.
 
 ## AI-assisted contributions
 

@@ -1,17 +1,17 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { CORE_MIGRATIONS } from "./core-migrations.ts";
 import {
-  applyModuleMigrations,
+  applyMigrations,
   getAppliedMigrations,
+  loadDefaultMigrations,
   type AppliedMigration,
-  type ModuleMigrationSet,
+  type Migration,
 } from "./migrations.ts";
 import { resolveDbPath, type ResolveDbPathOptions } from "./paths.ts";
 
 export interface OpenDatabaseOptions extends ResolveDbPathOptions {
-  readonly modules?: readonly ModuleMigrationSet[];
+  readonly migrations?: readonly Migration[];
 }
 
 export class HoshinDatabase {
@@ -23,12 +23,12 @@ export class HoshinDatabase {
     this.path = dbPath;
   }
 
-  applyMigrations(moduleSet: ModuleMigrationSet): AppliedMigration[] {
-    return applyModuleMigrations(this.db, moduleSet);
+  applyMigrations(migrations: readonly Migration[]): AppliedMigration[] {
+    return applyMigrations(this.db, migrations);
   }
 
-  getAppliedMigrations(moduleName?: string): AppliedMigration[] {
-    return getAppliedMigrations(this.db, moduleName);
+  getAppliedMigrations(): AppliedMigration[] {
+    return getAppliedMigrations(this.db);
   }
 
   close(): void {
@@ -55,13 +55,8 @@ export function openDatabase(options: OpenDatabaseOptions = {}): HoshinDatabase 
       db.exec("PRAGMA journal_mode = WAL;");
     }
 
-    applyModuleMigrations(db, CORE_MIGRATIONS);
-
-    if (options.modules) {
-      for (const moduleSet of options.modules) {
-        applyModuleMigrations(db, moduleSet);
-      }
-    }
+    const migrations = options.migrations ?? loadDefaultMigrations();
+    applyMigrations(db, migrations);
   } catch (error) {
     db.close();
     throw error;
