@@ -1,10 +1,35 @@
 export const APP_NAME = "hoshin";
 
-export { HoshinDatabase, openDatabase, type OpenDatabaseOptions } from "./database.ts";
+export {
+  BackupError,
+  createBackup,
+  DEFAULT_MAX_MIGRATION_BACKUPS,
+  formatBackupFileName,
+  formatBackupTimestamp,
+  listBackups,
+  pruneBackups,
+  resolveBackupDir,
+  verifyDatabaseIntegrity,
+  type BackupEntry,
+  type BackupErrorCode,
+  type BackupErrorDetails,
+  type BackupKind,
+  type BackupResult,
+  type CreateBackupOptions,
+  type IntegrityCheckResult,
+} from "./backups.ts";
+export {
+  HoshinDatabase,
+  openDatabase,
+  type ApplyMigrationsWithBackupOptions,
+  type OpenDatabaseOptions,
+} from "./database.ts";
 export {
   applyMigrations,
   ensureMigrationsTable,
   getAppliedMigrations,
+  getPendingMigrations,
+  hasUserTables,
   loadDefaultMigrations,
   loadMigrationsFromDir,
   validateMigrations,

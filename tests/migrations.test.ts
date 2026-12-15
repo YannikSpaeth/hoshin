@@ -13,14 +13,15 @@ import {
 } from "../src/index.ts";
 
 describe("core database and sequential migrations", () => {
-  it("creates a fresh database file on disk and applies default migrations cleanly", () => {
+  it("creates a fresh database file on disk and applies default migrations cleanly", async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "hoshin-mig-"));
     const dbPath = path.join(tmpDir, "nested", "hoshin.db");
 
     try {
-      const store = openDatabase({ dbPath });
+      const store = await openDatabase({ dbPath });
       try {
         assert.equal(fs.existsSync(dbPath), true);
+        assert.equal(store.lastBackup, null);
         const applied = store.getAppliedMigrations();
         assert.equal(applied.length, 1);
         assert.equal(applied[0]?.id, "0001_initial_core");
@@ -32,10 +33,10 @@ describe("core database and sequential migrations", () => {
     }
   });
 
-  it("treats re-running migrations on an already-current database as a safe no-op", () => {
-    const store = openDatabase({ dbPath: ":memory:" });
+  it("treats re-running migrations on an already-current database as a safe no-op", async () => {
+    const store = await openDatabase({ dbPath: ":memory:" });
     try {
-      const secondRun = store.applyMigrations(loadDefaultMigrations());
+      const secondRun = await store.applyMigrations(loadDefaultMigrations());
       assert.deepEqual(secondRun, []);
       assert.equal(store.getAppliedMigrations().length, 1);
     } finally {
@@ -43,9 +44,9 @@ describe("core database and sequential migrations", () => {
     }
   });
 
-  it("applies incremental chronological migrations while preserving existing data", () => {
+  it("applies incremental chronological migrations while preserving existing data", async () => {
     const baseMigrations = loadDefaultMigrations();
-    const store = openDatabase({ dbPath: ":memory:", migrations: baseMigrations });
+    const store = await openDatabase({ dbPath: ":memory:", migrations: baseMigrations });
 
     try {
       const project = createProject(store.db, {
@@ -71,7 +72,7 @@ describe("core database and sequential migrations", () => {
         },
       ];
 
-      const newlyApplied = store.applyMigrations(v2Migrations);
+      const newlyApplied = await store.applyMigrations(v2Migrations);
       assert.deepEqual(
         newlyApplied.map((m) => m.id),
         ["0002_proposals_create", "0003_proposals_add_summary"],
@@ -101,10 +102,10 @@ describe("core database and sequential migrations", () => {
     }
   });
 
-  it("rejects out-of-order, gapped, malformed, or history-mismatched migration IDs", () => {
-    const store = openDatabase({ dbPath: ":memory:" });
+  it("rejects out-of-order, gapped, malformed, or history-mismatched migration IDs", async () => {
+    const store = await openDatabase({ dbPath: ":memory:" });
     try {
-      assert.throws(
+      await assert.rejects(
         () =>
           store.applyMigrations([
             { id: "0002_second", sql: "CREATE TABLE t1 (id TEXT);" },
@@ -113,7 +114,7 @@ describe("core database and sequential migrations", () => {
         /Out-of-order migration/,
       );
 
-      assert.throws(
+      await assert.rejects(
         () =>
           store.applyMigrations([
             { id: "0001_initial_core", sql: "SELECT 1;" },
@@ -122,7 +123,7 @@ describe("core database and sequential migrations", () => {
         /Out-of-order migration/,
       );
 
-      assert.throws(
+      await assert.rejects(
         () =>
           store.applyMigrations([
             { id: "1_bad_format", sql: "CREATE TABLE t1 (id TEXT);" },
@@ -130,7 +131,7 @@ describe("core database and sequential migrations", () => {
         /Invalid migration id/,
       );
 
-      assert.throws(
+      await assert.rejects(
         () =>
           store.applyMigrations([
             { id: "0001_renamed_core", sql: "SELECT 1;" },
@@ -142,12 +143,12 @@ describe("core database and sequential migrations", () => {
     }
   });
 
-  it("rolls back a failing migration atomically without recording it", () => {
+  it("rolls back a failing migration atomically without recording it", async () => {
     const baseMigrations = loadDefaultMigrations();
-    const store = openDatabase({ dbPath: ":memory:", migrations: baseMigrations });
+    const store = await openDatabase({ dbPath: ":memory:", migrations: baseMigrations });
 
     try {
-      assert.throws(() =>
+      await assert.rejects(() =>
         store.applyMigrations([
           ...baseMigrations,
           {
@@ -175,7 +176,7 @@ describe("core database and sequential migrations", () => {
     }
   });
 
-  it("loads sequential .sql migration files from a directory and rejects gaps", () => {
+  it("loads sequential .sql migration files from a directory and rejects gaps", async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "hoshin-sqldir-"));
     try {
       fs.writeFileSync(
@@ -194,7 +195,7 @@ describe("core database and sequential migrations", () => {
         ["0001_create_items", "0002_add_note"],
       );
 
-      const store = openDatabase({ dbPath: ":memory:", migrations: loaded });
+      const store = await openDatabase({ dbPath: ":memory:", migrations: loaded });
       try {
         assert.deepEqual(
           store.getAppliedMigrations().map((m) => m.id),

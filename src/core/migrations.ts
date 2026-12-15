@@ -83,6 +83,24 @@ export function loadDefaultMigrations(): Migration[] {
   return loadMigrationsFromDir(new URL("../../migrations", import.meta.url));
 }
 
+export function hasUserTables(db: DatabaseSync): boolean {
+  const row = db
+    .prepare(
+      "SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
+    )
+    .get() as { count: number } | undefined;
+  return (row?.count ?? 0) > 0;
+}
+
+function hasMigrationsTable(db: DatabaseSync): boolean {
+  const row = db
+    .prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'",
+    )
+    .get();
+  return row !== undefined;
+}
+
 export function getAppliedMigrations(db: DatabaseSync): AppliedMigration[] {
   ensureMigrationsTable(db);
 
@@ -94,6 +112,37 @@ export function getAppliedMigrations(db: DatabaseSync): AppliedMigration[] {
     id: row.id,
     appliedAt: row.applied_at,
   }));
+}
+
+export function getPendingMigrations(
+  db: DatabaseSync,
+  migrations: readonly Migration[],
+): Migration[] {
+  validateMigrations(migrations);
+
+  if (!hasMigrationsTable(db)) {
+    return [...migrations];
+  }
+
+  const existing = getAppliedMigrations(db);
+
+  if (existing.length > migrations.length) {
+    throw new Error(
+      `Database has ${existing.length} applied migrations, but only ${migrations.length} were provided.`,
+    );
+  }
+
+  for (let index = 0; index < existing.length; index += 1) {
+    const applied = existing[index];
+    const expected = migrations[index];
+    if (!applied || !expected || applied.id !== expected.id) {
+      throw new Error(
+        `Migration history mismatch at position ${index + 1}: database has "${applied?.id ?? "none"}", expected "${expected?.id ?? "none"}".`,
+      );
+    }
+  }
+
+  return migrations.slice(existing.length);
 }
 
 export function applyMigrations(

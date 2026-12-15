@@ -47,8 +47,8 @@ describe("database path resolution", () => {
 });
 
 describe("3-step project resolution", () => {
-  it("resolves explicit project names and respects autoCreate", () => {
-    const store = openDatabase({ dbPath: ":memory:" });
+  it("resolves explicit project names and respects autoCreate", async () => {
+    const store = await openDatabase({ dbPath: ":memory:" });
     try {
       const missing = resolveProject(store.db, {
         project: "alpha-app",
@@ -76,8 +76,8 @@ describe("3-step project resolution", () => {
     }
   });
 
-  it("resolves via local path mapping including nested subdirectories", () => {
-    const store = openDatabase({ dbPath: ":memory:" });
+  it("resolves via local path mapping including nested subdirectories", async () => {
+    const store = await openDatabase({ dbPath: ":memory:" });
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "hoshin-proj-"));
     const repoDir = path.join(tmpDir, "local-checkout");
     const subDir = path.join(repoDir, "src", "core");
@@ -98,8 +98,8 @@ describe("3-step project resolution", () => {
     }
   });
 
-  it("falls back to normalized git root folder name without writing files into the repo", () => {
-    const store = openDatabase({ dbPath: ":memory:" });
+  it("falls back to normalized git root folder name without writing files into the repo", async () => {
+    const store = await openDatabase({ dbPath: ":memory:" });
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "hoshin-git-"));
     const repoDir = path.join(tmpDir, "My Cool_Repo");
     const gitDir = path.join(repoDir, ".git");
@@ -135,8 +135,8 @@ describe("3-step project resolution", () => {
     }
   });
 
-  it("falls back to cwd folder name when outside any git repository", () => {
-    const store = openDatabase({ dbPath: ":memory:" });
+  it("falls back to cwd folder name when outside any git repository", async () => {
+    const store = await openDatabase({ dbPath: ":memory:" });
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "hoshin-nogit-"));
     const folderDir = path.join(tmpDir, "Scratch Notes");
     fs.mkdirSync(folderDir, { recursive: true });
