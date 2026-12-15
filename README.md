@@ -6,6 +6,48 @@ Any fresh agent session can take on a role through a small skill. The MCP server
 
 Status: early. Nothing is stable yet.
 
+## Quick Start (CLI & MCP)
+
+Requires Node.js 24+. Install locally or globally instead of `npx -y` for fast startup and offline reliability (especially on Windows):
+
+```bash
+npm install
+npm run build
+npm link
+```
+
+Verify the binary:
+
+```bash
+hoshin --version
+hoshin project init
+hoshin project list
+```
+
+### Connecting from OpenCode (or any stdio MCP client)
+
+Add Hoshin as a local stdio MCP server:
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "hoshin": {
+        "type": "local",
+        "command": ["hoshin", "mcp"]
+      }
+    }
+  }
+}
+```
+
+## Architecture & Modules
+
+Hoshin separates core storage (`src/core/`), capability modules (`src/modules/<name>/`), the MCP host (`src/mcp/`), and the CLI host (`src/cli/`).
+
+- Adding or removing a module touches only its folder under `src/modules/<name>/` and the static `DEFAULT_MODULES` list in `src/modules/index.ts` (plus a numbered SQL file in `migrations/` if it needs new tables).
+- See [`docs/mcp-design.md`](docs/mcp-design.md) for the module contract, session capture rules, and MCP tool design patterns.
+
 ## Local Storage
 
 Hoshin stores all shared state in a single local SQLite database outside project git repositories (using Node 24's built-in `node:sqlite`, with no native build dependencies).

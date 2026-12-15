@@ -1,6 +1,21 @@
 export const APP_NAME = "hoshin";
 
 export {
+  formatActionableError,
+  HoshinError,
+  type ActionableErrorPayload,
+} from "./errors.ts";
+export {
+  extractSessionFromMeta,
+  normalizeSessionPointer,
+  OPENCODE_SESSION_META_KEY,
+  resolveSession,
+  sessionPointerSchema,
+  type SessionPointer,
+} from "./session.ts";
+export { APP_VERSION } from "./version.ts";
+
+export {
   BackupError,
   createBackup,
   DEFAULT_MAX_MIGRATION_BACKUPS,
