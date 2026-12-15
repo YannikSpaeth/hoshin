@@ -39,6 +39,9 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Check schema docs
+        run: npm run docs:schema:check
+
   migration-integrity:
     name: Fixture Migration & Backup Integrity (Node 24)
     runs-on: ubuntu-latest
