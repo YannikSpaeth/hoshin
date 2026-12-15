@@ -3,7 +3,7 @@ import { parseArgs } from "node:util";
 import { z } from "zod";
 import {
   createProject,
-  findGitRoot,
+  findMainGitRoot,
   getProjectBySlug,
   HoshinError,
   listProjectPaths,
@@ -141,7 +141,7 @@ function runProjectInit(args: readonly string[], ctx: HoshinCliContext): number 
 
   const rawTargetDir = parsed.values.path
     ? path.resolve(ctx.cwd, parsed.values.path)
-    : (findGitRoot(ctx.cwd) ?? path.resolve(ctx.cwd));
+    : (findMainGitRoot(ctx.cwd) ?? path.resolve(ctx.cwd));
   const explicitName = parsed.positionals[0]?.trim();
   const explicitSlug = parsed.values.slug?.trim();
 

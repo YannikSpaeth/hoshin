@@ -62,6 +62,7 @@ export {
 export {
   createProject,
   findGitRoot,
+  findMainGitRoot,
   findProjectByPath,
   getProjectById,
   getProjectBySlug,

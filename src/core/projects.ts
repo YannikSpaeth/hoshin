@@ -96,6 +96,51 @@ export function findGitRoot(startDir: string): string | null {
   }
 }
 
+export function findMainGitRoot(startDir: string): string | null {
+  const gitRoot = findGitRoot(startDir);
+  if (!gitRoot) {
+    return null;
+  }
+
+  const dotGitPath = path.join(gitRoot, ".git");
+  try {
+    const stat = fs.statSync(dotGitPath);
+    if (!stat.isFile()) {
+      return gitRoot;
+    }
+
+    const content = fs.readFileSync(dotGitPath, "utf8");
+    const match = /^gitdir:\s*(.+)$/im.exec(content);
+    if (!match?.[1]) {
+      return gitRoot;
+    }
+
+    const resolvedGitDir = path.resolve(gitRoot, match[1].trim());
+
+    const commonDirFile = path.join(resolvedGitDir, "commondir");
+    if (fs.existsSync(commonDirFile)) {
+      const commonRel = fs.readFileSync(commonDirFile, "utf8").trim();
+      if (commonRel) {
+        const commonGitDir = path.resolve(resolvedGitDir, commonRel);
+        if (path.basename(commonGitDir) === ".git") {
+          return path.dirname(commonGitDir);
+        }
+      }
+    }
+
+    if (path.basename(path.dirname(resolvedGitDir)) === "worktrees") {
+      const commonGitDir = path.dirname(path.dirname(resolvedGitDir));
+      if (path.basename(commonGitDir) === ".git") {
+        return path.dirname(commonGitDir);
+      }
+    }
+  } catch {
+    return gitRoot;
+  }
+
+  return gitRoot;
+}
+
 export function createProject(db: DatabaseSync, input: CreateProjectInput): Project {
   const name = input.name.trim();
   if (!name) {
@@ -246,16 +291,23 @@ export function resolveProject(
     return { project, source: "explicit", created: true };
   }
 
-  // Step 2: Local path mapping (exact path or nearest mapped ancestor)
+  // Step 2: Local path mapping (exact path, nearest mapped ancestor, or main repo root for linked worktrees)
   const cwd = path.resolve(options.cwd ?? process.cwd());
   const mappedProject = findProjectByPath(db, cwd, platform);
   if (mappedProject) {
     return { project: mappedProject, source: "path_mapping", created: false };
   }
 
-  // Step 3: Normalized git root (or cwd) folder name fallback
-  const gitRoot = findGitRoot(cwd);
-  const targetDir = gitRoot ?? cwd;
+  const mainGitRoot = findMainGitRoot(cwd);
+  if (mainGitRoot && mainGitRoot !== cwd) {
+    const mappedMainProject = findProjectByPath(db, mainGitRoot, platform);
+    if (mappedMainProject) {
+      return { project: mappedMainProject, source: "path_mapping", created: false };
+    }
+  }
+
+  // Step 3: Normalized main git root (or cwd) folder name fallback
+  const targetDir = mainGitRoot ?? cwd;
   const folderName = path.basename(targetDir);
   const slug = normalizeProjectSlug(folderName);
 
