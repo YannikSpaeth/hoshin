@@ -32,6 +32,12 @@ Pull requests are squash-merged, so the PR title becomes the commit message on `
 - Tests use Node's built-in `node:test` runner and live under `tests/`.
 - CI must pass on Node 24 before a PR can be merged.
 
+## Schema migrations
+
+- Place `.sql` migrations in `src/core/migrations/` (for core tables) or `src/modules/<module>/migrations/` (for module tables).
+- Use sequential 4-digit prefixes (`0001_...sql`, `0002_...sql`).
+- `npm run build` compiles TypeScript and automatically copies `.sql` files into `dist/`.
+
 ## AI-assisted contributions
 
 AI tools are welcome here, but you are responsible for everything you submit. Read, test, and verify all generated code before opening a PR. Unreviewed AI dumps will be closed.

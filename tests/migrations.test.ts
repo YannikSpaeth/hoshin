@@ -6,6 +6,7 @@ import { describe, it } from "node:test";
 import {
   CORE_MIGRATIONS,
   CORE_MODULE_NAME,
+  loadMigrationsFromDir,
   openDatabase,
   type ModuleMigrationSet,
 } from "../src/index.ts";
@@ -160,6 +161,42 @@ describe("core database and sequential migrations", () => {
       assert.equal(tableCheck, undefined);
     } finally {
       store.close();
+    }
+  });
+
+  it("loads sequential .sql migration files from a directory and rejects invalid names", () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "hoshin-sqldir-"));
+    try {
+      fs.writeFileSync(
+        path.join(tmpDir, "0002_add_note.sql"),
+        "ALTER TABLE sample_items ADD COLUMN note TEXT;\n",
+      );
+      fs.writeFileSync(
+        path.join(tmpDir, "0001_create_items.sql"),
+        "CREATE TABLE sample_items (id TEXT PRIMARY KEY);\n",
+      );
+      fs.writeFileSync(path.join(tmpDir, "README.txt"), "ignored non-sql file\n");
+
+      const loaded = loadMigrationsFromDir("sample", tmpDir);
+      assert.deepEqual(
+        loaded.migrations.map((m) => m.id),
+        ["0001_create_items", "0002_add_note"],
+      );
+
+      const store = openDatabase({ dbPath: ":memory:", modules: [loaded] });
+      try {
+        assert.deepEqual(
+          store.getAppliedMigrations("sample").map((m) => m.id),
+          ["0001_create_items", "0002_add_note"],
+        );
+      } finally {
+        store.close();
+      }
+
+      fs.writeFileSync(path.join(tmpDir, "0004_skipped_gap.sql"), "SELECT 1;\n");
+      assert.throws(() => loadMigrationsFromDir("sample", tmpDir), /Out-of-order migration/);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
 });

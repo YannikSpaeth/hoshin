@@ -1,4 +1,7 @@
+import fs from "node:fs";
+import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
+import { fileURLToPath } from "node:url";
 
 export interface Migration {
   readonly id: string;
@@ -36,6 +39,30 @@ interface MigrationRow {
 
 export function ensureMigrationsTable(db: DatabaseSync): void {
   db.exec(CREATE_SCHEMA_MIGRATIONS_SQL);
+}
+
+export function loadMigrationsFromDir(
+  moduleName: string,
+  dir: string | URL,
+): ModuleMigrationSet {
+  const dirPath = dir instanceof URL ? fileURLToPath(dir) : path.resolve(dir);
+  const fileNames = fs
+    .readdirSync(dirPath, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".sql"))
+    .map((entry) => entry.name)
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+
+  const migrations: Migration[] = fileNames.map((fileName) => ({
+    id: fileName.slice(0, -".sql".length),
+    sql: fs.readFileSync(path.join(dirPath, fileName), "utf8"),
+  }));
+
+  const moduleSet: ModuleMigrationSet = {
+    module: moduleName,
+    migrations,
+  };
+  validateMigrationSet(moduleSet);
+  return moduleSet;
 }
 
 export function validateMigrationSet(moduleSet: ModuleMigrationSet): void {
@@ -145,7 +172,11 @@ export function applyModuleMigrations(
       insertStmt.run(moduleSet.module, migration.id, appliedAt);
       db.exec("COMMIT");
     } catch (error) {
-      db.exec("ROLLBACK");
+      try {
+        db.exec("ROLLBACK");
+      } catch {
+        // Ignore rollback failure so the original migration error is preserved.
+      }
       throw error;
     }
 
