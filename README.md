@@ -24,6 +24,7 @@ Migrations live in `migrations/` as one chronological sequence of plain `.sql` f
 
 - Never edit an already-applied migration; add the next numbered file.
 - Applied migrations are tracked in `schema_migrations` and run automatically in order inside transactions when opening the database.
+- Before applying pending migrations to an existing database, Hoshin automatically creates a timestamped backup in `backups/migrations/` next to `hoshin.db`. See [`docs/recovery.md`](docs/recovery.md) for verification and restore steps.
 
 ## Development
 

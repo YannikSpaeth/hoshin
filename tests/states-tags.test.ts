@@ -13,8 +13,8 @@ import {
 } from "../src/index.ts";
 
 describe("states", () => {
-  it("seeds the four default global states on a fresh database", () => {
-    const store = openDatabase({ dbPath: ":memory:" });
+  it("seeds the four default global states on a fresh database", async () => {
+    const store = await openDatabase({ dbPath: ":memory:" });
     try {
       const states = listStates(store.db);
       assert.deepEqual(
@@ -31,8 +31,8 @@ describe("states", () => {
     }
   });
 
-  it("supports project-specific states, kind filtering, and uniqueness enforcement", () => {
-    const store = openDatabase({ dbPath: ":memory:" });
+  it("supports project-specific states, kind filtering, and uniqueness enforcement", async () => {
+    const store = await openDatabase({ dbPath: ":memory:" });
     try {
       const project = createProject(store.db, { name: "Demo" });
 
@@ -81,8 +81,8 @@ describe("states", () => {
 });
 
 describe("tags", () => {
-  it("supports global tags (projectId null) and project-specific tags", () => {
-    const store = openDatabase({ dbPath: ":memory:" });
+  it("supports global tags (projectId null) and project-specific tags", async () => {
+    const store = await openDatabase({ dbPath: ":memory:" });
     try {
       const project = createProject(store.db, { name: "Demo" });
 
