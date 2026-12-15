@@ -155,4 +155,56 @@ describe("3-step project resolution", () => {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it("resolves linked Git worktrees to the main repository project instead of creating per-worktree projects", async () => {
+    const store = await openDatabase({ dbPath: ":memory:" });
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "hoshin-wt-"));
+    const mainRepo = path.join(tmpDir, "hoshin");
+    const mainGitDir = path.join(mainRepo, ".git");
+    const wt1MetaDir = path.join(mainGitDir, "worktrees", "hoshin-fl-5");
+    const wt2MetaDir = path.join(mainGitDir, "worktrees", "hoshin-fl-6");
+    const wt1Dir = path.join(tmpDir, "hoshin-fl-5");
+    const wt1Nested = path.join(wt1Dir, "src", "mcp");
+    const wt2Dir = path.join(tmpDir, "hoshin-fl-6");
+
+    fs.mkdirSync(wt1MetaDir, { recursive: true });
+    fs.mkdirSync(wt2MetaDir, { recursive: true });
+    fs.mkdirSync(wt1Nested, { recursive: true });
+    fs.mkdirSync(wt2Dir, { recursive: true });
+
+    fs.writeFileSync(path.join(wt1MetaDir, "commondir"), "../..\n", "utf8");
+    fs.writeFileSync(path.join(wt2MetaDir, "commondir"), "../..\n", "utf8");
+    fs.writeFileSync(path.join(wt1Dir, ".git"), `gitdir: ${wt1MetaDir}\n`, "utf8");
+    fs.writeFileSync(path.join(wt2Dir, ".git"), `gitdir: ${wt2MetaDir}\n`, "utf8");
+
+    try {
+      // First resolution from inside worktree 1 creates the project using the main repo name ("hoshin")
+      const fromWt1 = resolveProject(store.db, { cwd: wt1Nested });
+      assert.ok(fromWt1);
+      assert.equal(fromWt1.created, true);
+      assert.equal(fromWt1.project.slug, "hoshin");
+      assert.equal(fromWt1.project.name, "hoshin");
+
+      // Second parallel worktree resolves to the exact same project via main repo path mapping
+      const fromWt2 = resolveProject(store.db, { cwd: wt2Dir });
+      assert.ok(fromWt2);
+      assert.equal(fromWt2.created, false);
+      assert.equal(fromWt2.source, "path_mapping");
+      assert.equal(fromWt2.project.id, fromWt1.project.id);
+
+      // Main checkout also resolves to the exact same project
+      const fromMain = resolveProject(store.db, { cwd: mainRepo });
+      assert.ok(fromMain);
+      assert.equal(fromMain.created, false);
+      assert.equal(fromMain.source, "path_mapping");
+      assert.equal(fromMain.project.id, fromWt1.project.id);
+
+      // Only the main repo path is stored (no stale per-worktree duplicates)
+      const paths = listProjectPaths(store.db, fromWt1.project.id);
+      assert.equal(paths.length, 1);
+    } finally {
+      store.close();
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 });
