@@ -34,9 +34,9 @@ Pull requests are squash-merged, so the PR title becomes the commit message on `
 
 ## Schema migrations
 
-- Place `.sql` migrations in `src/core/migrations/` (for core tables) or `src/modules/<module>/migrations/` (for module tables).
+- Place `.sql` migrations in `migrations/core/` (for core tables) or `migrations/<module>/` (for module tables).
 - Use sequential 4-digit prefixes (`0001_...sql`, `0002_...sql`).
-- `npm run build` compiles TypeScript and automatically copies `.sql` files into `dist/`.
+- Both `src/` and compiled `dist/` load directly from `migrations/`.
 
 ## AI-assisted contributions
 

@@ -7,6 +7,7 @@ export {
   ensureMigrationsTable,
   getAppliedMigrations,
   loadMigrationsFromDir,
+  loadModuleMigrations,
   validateMigrationSet,
   type AppliedMigration,
   type Migration,

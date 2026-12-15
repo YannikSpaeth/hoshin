@@ -20,10 +20,10 @@ Set `HOSHIN_DB_PATH` to override the location (for example, in tests or portable
 
 ## Database Migrations
 
-Migrations are plain, sequential `.sql` files colocated with the component that owns them:
+Migrations are plain, sequential `.sql` files stored in a single top-level `migrations/` directory, grouped by module:
 
-- Core schema: `src/core/migrations/` (e.g. `0001_initial_core.sql`)
-- Feature modules: `src/modules/<module>/migrations/` (e.g. `0001_create_proposals.sql`)
+- Core schema: `migrations/core/` (e.g. `0001_initial_core.sql`)
+- Feature modules: `migrations/<module>/` (e.g. `migrations/proposals/0001_create_proposals.sql`)
 
 Rules:
 - Name files with a zero-padded 4-digit prefix and lowercase description: `0001_description.sql`, `0002_description.sql`, etc.
@@ -37,11 +37,11 @@ Requires Node.js 24+.
 ```bash
 npm install
 npm run typecheck   # TypeScript strict check
-npm run build       # Compiles src/ -> dist/ and copies .sql migrations into dist/
+npm run build       # Compiles src/ -> dist/
 npm test            # Runs all tests with Node's built-in test runner
 ```
 
-No extra manual steps are needed for `.sql` files: `npm run build` automatically copies all `src/**/*.sql` migration files into `dist/` so the compiled package runs identically to `src/`.
+Both `src/` and compiled `dist/` read directly from `migrations/<module>/`, so no extra asset-copy step is required.
 
 ## License
 

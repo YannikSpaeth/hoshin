@@ -65,6 +65,18 @@ export function loadMigrationsFromDir(
   return moduleSet;
 }
 
+export function loadModuleMigrations(moduleName: string): ModuleMigrationSet {
+  if (!MODULE_NAME_PATTERN.test(moduleName)) {
+    throw new Error(
+      `Invalid migration module name "${moduleName}": expected lowercase alphanumeric, hyphen, or underscore.`,
+    );
+  }
+  return loadMigrationsFromDir(
+    moduleName,
+    new URL(`../../migrations/${moduleName}`, import.meta.url),
+  );
+}
+
 export function validateMigrationSet(moduleSet: ModuleMigrationSet): void {
   if (!MODULE_NAME_PATTERN.test(moduleSet.module)) {
     throw new Error(
