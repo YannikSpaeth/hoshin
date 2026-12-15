@@ -10,6 +10,7 @@ Run these before opening or updating a pull request:
 npm run typecheck
 npm run build
 npm test
+npm run docs:schema:check
 ```
 
 ## Working norms
@@ -22,7 +23,7 @@ npm test
 ## Database & migration conventions
 
 - **SQLite store:** Single local SQLite DB via Node 24's built-in `node:sqlite` (zero native addons), stored in the OS persistent user data directory and overridable with `HOSHIN_DB_PATH`. Never write files into target project git repositories.
-- **Single chronological migrations timeline:** All schema changes live as plain `.sql` files in `migrations/` (`0001_initial_core.sql`, `0002_<area>_<change>.sql`, ...) tracked in `schema_migrations (id, applied_at)`. Never edit an already-merged migration; always add the next numbered file. Before merging a PR that adds a migration, update the branch with `main` and re-run all tests.
+- **Single chronological migrations timeline:** All schema changes live as plain `.sql` files in `migrations/` (`0001_initial_core.sql`, `0002_<area>_<change>.sql`, ...) tracked in `schema_migrations (id, applied_at)`. Never edit an already-merged migration; always add the next numbered file. After adding a migration that changes the schema, run `npm run docs:schema` to regenerate `docs/schema.md`. Before merging a PR that adds a migration, update the branch with `main` and re-run all tests.
 - **Sync-ready schema conventions:** Use UUID `TEXT` primary keys (`crypto.randomUUID()`), ISO-8601 UTC `created_at`/`updated_at`, nullable `project_id` for global-vs-project scoping (`NULL` = global, enforced with partial unique indexes instead of extra booleans), and keep machine-local paths in `project_paths` separate from portable `projects`.
 - **No chat transcripts in DB:** Never store full agent chat transcripts in Hoshin's database; store only lightweight `{ harness, session_id }` pointers.
 
