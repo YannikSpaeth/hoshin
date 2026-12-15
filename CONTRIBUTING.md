@@ -32,6 +32,12 @@ Pull requests are squash-merged, so the PR title becomes the commit message on `
 - Tests use Node's built-in `node:test` runner and live under `tests/`.
 - CI must pass on Node 24 before a PR can be merged.
 
+## Schema migrations
+
+- Add new `.sql` migrations directly under `migrations/` using the next sequential 4-digit prefix (e.g. `0002_proposals_create.sql`).
+- Never modify an already-merged migration file.
+- Before merging a PR that adds a migration, update the branch with the latest `main` and re-run all tests so the full migration sequence is verified end to end.
+
 ## AI-assisted contributions
 
 AI tools are welcome here, but you are responsible for everything you submit. Read, test, and verify all generated code before opening a PR. Unreviewed AI dumps will be closed.

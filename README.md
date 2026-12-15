@@ -6,6 +6,25 @@ Any fresh agent session can take on a role through a small skill. The MCP server
 
 Status: early. Nothing is stable yet.
 
+## Local Storage
+
+Hoshin stores all shared state in a single local SQLite database outside project git repositories (using Node 24's built-in `node:sqlite`, with no native build dependencies).
+
+Default database location:
+
+- **Windows:** `%LOCALAPPDATA%\hoshin\hoshin.db`
+- **macOS:** `~/Library/Application Support/hoshin/hoshin.db`
+- **Linux:** `${XDG_DATA_HOME:-~/.local/share}/hoshin/hoshin.db`
+
+Set `HOSHIN_DB_PATH` to override the location (for example, in tests or portable setups).
+
+## Database Migrations
+
+Migrations live in `migrations/` as one chronological sequence of plain `.sql` files (`0001_initial_core.sql`, `0002_<area>_<change>.sql`, ...).
+
+- Never edit an already-applied migration; add the next numbered file.
+- Applied migrations are tracked in `schema_migrations` and run automatically in order inside transactions when opening the database.
+
 ## Development
 
 Requires Node.js 24+.
