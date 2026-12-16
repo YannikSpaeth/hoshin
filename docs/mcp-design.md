@@ -27,6 +27,7 @@ To work reliably across OpenCode, Claude Code, Codex, and standard MCP clients w
 - **Descriptions:** One concise sentence per tool and parameter.
 - **Outputs:** Compact JSON returned in both `content[0].text` and `structuredContent`, echoing `projectId` on project-scoped responses.
 - **Actionable errors:** Failed calls return `isError: true` with `{ error, code, next }` so the agent knows what failed and how to recover. CLI errors follow the same pattern (`Error (CODE): ...` plus `Next: ...`).
+- **Explicit arguments on mutating tools & CLI commands (no silent defaults):** Across every MCP tool and CLI command that creates, registers, updates, or deletes state, important arguments must be required explicitly rather than silently defaulted or inferred. When a value is intentionally empty, automatic, self-targeted, or unchanged, require an explicit sentinel (`"none"`, `"auto"`, `"current"`, `"unchanged"`, or `{}`) so agents consciously choose every important field instead of overlooking it. For example, `session_register` requires explicit `role`, `label` (`"auto"` or text), `sessionTarget` (`"current"`, `"none"`, or `{ harness, session_id }`), `parentSessionId` (`"none"` or ID), `externalRef` (`"none"` or ref), `summary` (`"none"` or text), and `payload` (`{}` or object), while `session_update` requires explicit `id` (UUID, harness ID, or `"current"`), `status` (`"active"`, `"closed"`, or `"unchanged"`), and `summary` (text, `"none"`, or `"unchanged"`), with patch-style optional fields also accepting `"unchanged"`.
 
 ## Session Metadata Capture
 

@@ -19,6 +19,7 @@ npm run docs:schema:check
 - **Update docs while context is fresh:** Every PR must update relevant documentation and include clear PR notes describing what changed and why. Keep hand-written docs short and practical so they stay accurate instead of going stale.
 - **Plain English and clear code:** Write documentation and PR descriptions in plain English without filler. Prefer clear, self-explanatory TypeScript over noisy comments.
 - **Scalable structure:** Keep core code under `src/core/`, feature modules under `src/modules/`, SQL migrations under `migrations/`, and tests under `tests/`. Avoid unnecessary dependencies or premature abstractions.
+- **Explicit tool & CLI arguments (no silent defaults):** For every mutating MCP tool and CLI command (create, register, update, remove), require explicit values for all important arguments instead of silently defaulting them to `null` or guessing from context. When a field does not apply, require an explicit sentinel such as `"none"`, `"auto"`, `"current"`, `"unchanged"`, or `{}` so agents consciously decide on every important field instead of forgetting or skipping it. See `docs/mcp-design.md`.
 
 ## Database & migration conventions
 

@@ -30,6 +30,7 @@ hoshin proposal list
 
 - **`project`** (`project_list`, `project_resolve`, `hoshin project`): Project registration, local path mapping, and worktree-aware resolution.
 - **`proposals`** (`state_create`, `proposal_create`, `proposal_list`, `proposal_get`, `proposal_update`, `proposal_search`, `hoshin proposal`, `hoshin state`): Pre-ticket capture, triage (`raw`, `needs_info`, `ready`, `parked`, `rejected`, `promoted`, plus explicit custom states), flexible JSON notes, tag links, cross-state search, and multi-session `{ harness, session_id }` provenance.
+- **`sessions`** (`session_register`, `session_list`, `session_update`, `hoshin session`): Role session registry with atomic per-project `PL #N` numbering, `PL -> FL` parent lineage, ticket links, flexible JSON notes, and combinable filter/sort search (metadata only, never chat transcripts).
 
 ### Connecting from OpenCode (or any stdio MCP client)
 

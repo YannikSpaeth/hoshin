@@ -52,6 +52,22 @@ erDiagram
     TEXT created_at
     TEXT updated_at
   }
+  sessions {
+    TEXT id PK
+    TEXT project_id FK
+    TEXT role
+    INTEGER sequence_number
+    TEXT label
+    TEXT harness
+    TEXT session_id
+    TEXT parent_session_id
+    TEXT external_ref
+    TEXT status
+    TEXT summary
+    TEXT payload_json
+    TEXT created_at
+    TEXT updated_at
+  }
   states {
     TEXT id PK
     TEXT project_id FK
@@ -72,6 +88,7 @@ erDiagram
 
   projects ||--o{ project_paths : "project_id"
   projects ||--o{ proposals : "project_id"
+  projects ||--o{ sessions : "project_id"
   projects |o--o{ states : "project_id"
   projects |o--o{ tags : "project_id"
   proposals ||--o{ proposal_sessions : "proposal_id"
@@ -167,6 +184,41 @@ erDiagram
 - `idx_proposals_external_ref` (on `project_id, external_ref`) `WHERE external_ref IS NOT NULL`
 - `idx_proposals_project_state` (on `project_id, state_id`)
 - `idx_proposals_project_updated` (on `project_id, updated_at`)
+
+### `sessions`
+
+| Column | Type | Nullable | Default | Keys |
+| --- | --- | --- | --- | --- |
+| `id` | `TEXT` | No | — | PK |
+| `project_id` | `TEXT` | No | — | FK -> `projects(id)` |
+| `role` | `TEXT` | No | — | — |
+| `sequence_number` | `INTEGER` | Yes | — | — |
+| `label` | `TEXT` | No | — | — |
+| `harness` | `TEXT` | Yes | — | — |
+| `session_id` | `TEXT` | Yes | — | — |
+| `parent_session_id` | `TEXT` | Yes | — | — |
+| `external_ref` | `TEXT` | Yes | — | — |
+| `status` | `TEXT` | No | `'active'` | — |
+| `summary` | `TEXT` | Yes | — | — |
+| `payload_json` | `TEXT` | No | `'{}'` | — |
+| `created_at` | `TEXT` | No | — | — |
+| `updated_at` | `TEXT` | No | — | — |
+
+**Foreign keys:**
+- `project_id` -> `projects(id)` (ON DELETE CASCADE)
+
+**Check constraints:**
+- `status IN ('active', 'closed')`
+- `json_valid(payload_json)`
+- `(harness IS NULL AND session_id IS NULL) OR (harness IS NOT NULL AND session_id IS NOT NULL)`
+
+**Indexes:**
+- `idx_sessions_external_ref` (on `project_id, external_ref`) `WHERE external_ref IS NOT NULL`
+- `idx_sessions_parent_session_id` (on `project_id, parent_session_id`) `WHERE parent_session_id IS NOT NULL`
+- `idx_sessions_project_pointer` (UNIQUE on `project_id, harness, session_id`) `WHERE harness IS NOT NULL AND session_id IS NOT NULL`
+- `idx_sessions_project_role` (on `project_id, role`)
+- `idx_sessions_project_role_seq` (UNIQUE on `project_id, role, sequence_number`) `WHERE sequence_number IS NOT NULL`
+- `idx_sessions_project_status_updated` (on `project_id, status, updated_at`)
 
 ### `states`
 
