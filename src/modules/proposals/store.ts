@@ -134,6 +134,7 @@ interface ProposalRow {
   project_id: string;
   title: string;
   summary: string;
+  state_id: string;
   state_name: string;
   state_kind: StateKind;
   reason: string | null;
@@ -254,12 +255,12 @@ function resolveStateOrThrow(db: DatabaseSync, stateName: string, projectId: str
   return state;
 }
 
-function validateStateRequirements(
-  state: State,
+function validateStateRequirementsByName(
+  stateName: string,
   reason: string | null,
   externalRef: string | null,
 ): void {
-  if (state.name === "promoted" && !externalRef) {
+  if (stateName === "promoted" && !externalRef) {
     throw new HoshinError(
       "EXTERNAL_REF_REQUIRED",
       'Moving a proposal to "promoted" requires an externalRef (for example "gh#42").',
@@ -267,7 +268,7 @@ function validateStateRequirements(
     );
   }
 
-  if (state.name === "rejected" && !reason) {
+  if (stateName === "rejected" && !reason) {
     throw new HoshinError(
       "REASON_REQUIRED",
       'Moving a proposal to "rejected" requires a reason.',
@@ -452,7 +453,7 @@ export function createProposal(db: DatabaseSync, input: CreateProposalInput): Pr
   const reason = normalizeOptionalText(input.reason);
   const externalRef = normalizeOptionalText(input.externalRef);
 
-  validateStateRequirements(state, reason, externalRef);
+  validateStateRequirementsByName(state.name, reason, externalRef);
 
   let payload: ProposalPayload = {};
   if (input.payload !== undefined) {
@@ -512,14 +513,15 @@ export function createProposal(db: DatabaseSync, input: CreateProposalInput): Pr
   return created;
 }
 
-export function getProposalById(db: DatabaseSync, id: string): ProposalDetail | null {
-  const row = db
+function getProposalRowById(db: DatabaseSync, id: string): ProposalRow | undefined {
+  return db
     .prepare(
       `SELECT
          p.id,
          p.project_id,
          p.title,
          p.summary,
+         p.state_id,
          s.name AS state_name,
          s.kind AS state_kind,
          p.reason,
@@ -532,7 +534,10 @@ export function getProposalById(db: DatabaseSync, id: string): ProposalDetail | 
        WHERE p.id = ?`,
     )
     .get(id) as unknown as ProposalRow | undefined;
+}
 
+export function getProposalById(db: DatabaseSync, id: string): ProposalDetail | null {
+  const row = getProposalRowById(db, id);
   if (!row) {
     return null;
   }
@@ -548,8 +553,8 @@ export function getProposalById(db: DatabaseSync, id: string): ProposalDetail | 
 }
 
 export function updateProposal(db: DatabaseSync, input: UpdateProposalInput): ProposalDetail {
-  const existing = getProposalById(db, input.id);
-  if (!existing) {
+  const existingRow = getProposalRowById(db, input.id);
+  if (!existingRow) {
     throw new HoshinError(
       "PROPOSAL_NOT_FOUND",
       `Proposal "${input.id}" was not found.`,
@@ -557,26 +562,39 @@ export function updateProposal(db: DatabaseSync, input: UpdateProposalInput): Pr
     );
   }
 
+  const existingPayload = parsePayloadJson(existingRow.payload_json);
   const nextTitle =
-    input.title !== undefined ? normalizeRequiredText(input.title, "title") : existing.title;
+    input.title !== undefined
+      ? normalizeRequiredText(input.title, "title")
+      : existingRow.title;
   const nextSummary =
     input.summary !== undefined
       ? normalizeRequiredText(input.summary, "summary")
-      : existing.summary;
-  const nextState =
+      : existingRow.summary;
+  const resolvedState =
     input.state !== undefined
-      ? resolveStateOrThrow(db, input.state, existing.projectId)
-      : resolveStateOrThrow(db, existing.state, existing.projectId);
+      ? resolveStateOrThrow(db, input.state, existingRow.project_id)
+      : null;
+  const nextStateId = resolvedState ? resolvedState.id : existingRow.state_id;
+  const nextStateName = resolvedState ? resolvedState.name : existingRow.state_name;
   const nextReason =
-    input.reason !== undefined ? normalizeOptionalText(input.reason) : existing.reason;
+    input.reason !== undefined ? normalizeOptionalText(input.reason) : existingRow.reason;
   const nextExternalRef =
     input.externalRef !== undefined
       ? normalizeOptionalText(input.externalRef)
-      : existing.externalRef;
+      : existingRow.external_ref;
 
-  validateStateRequirements(nextState, nextReason, nextExternalRef);
+  validateStateRequirementsByName(nextStateName, nextReason, nextExternalRef);
 
-  let nextPayload: ProposalPayload = existing.payload;
+  if (input.replacePayload && input.payload === undefined) {
+    throw new HoshinError(
+      "INVALID_INPUT",
+      "replacePayload: true requires a payload object.",
+      "Pass payload: {} to clear all keys, or omit replacePayload.",
+    );
+  }
+
+  let nextPayload: ProposalPayload = existingPayload;
   if (input.payload !== undefined) {
     assertPlainObject(input.payload, "payload");
     if (input.replacePayload) {
@@ -588,7 +606,7 @@ export function updateProposal(db: DatabaseSync, input: UpdateProposalInput): Pr
       }
       nextPayload = replaced;
     } else {
-      const merged: ProposalPayload = { ...existing.payload };
+      const merged: ProposalPayload = { ...existingPayload };
       for (const [key, value] of Object.entries(input.payload)) {
         if (value === null) {
           delete merged[key];
@@ -625,24 +643,24 @@ export function updateProposal(db: DatabaseSync, input: UpdateProposalInput): Pr
     ).run(
       nextTitle,
       nextSummary,
-      nextState.id,
+      nextStateId,
       nextReason,
       nextExternalRef,
       JSON.stringify(nextPayload),
       now,
-      existing.id,
+      existingRow.id,
     );
 
     if (input.tags !== undefined) {
       const targetTags = normalizeTagList(input.tags);
-      db.prepare("DELETE FROM proposal_tags WHERE proposal_id = ?").run(existing.id);
+      db.prepare("DELETE FROM proposal_tags WHERE proposal_id = ?").run(existingRow.id);
       const insertLink = db.prepare(
         `INSERT OR IGNORE INTO proposal_tags (proposal_id, tag_id, created_at)
          VALUES (?, ?, ?)`,
       );
       for (const tagName of targetTags) {
-        const tagId = ensureTagForProject(db, tagName, existing.projectId);
-        insertLink.run(existing.id, tagId, now);
+        const tagId = ensureTagForProject(db, tagName, existingRow.project_id);
+        insertLink.run(existingRow.id, tagId, now);
       }
     } else {
       if (input.addTags && input.addTags.length > 0) {
@@ -652,8 +670,8 @@ export function updateProposal(db: DatabaseSync, input: UpdateProposalInput): Pr
            VALUES (?, ?, ?)`,
         );
         for (const tagName of toAdd) {
-          const tagId = ensureTagForProject(db, tagName, existing.projectId);
-          insertLink.run(existing.id, tagId, now);
+          const tagId = ensureTagForProject(db, tagName, existingRow.project_id);
+          insertLink.run(existingRow.id, tagId, now);
         }
       }
 
@@ -668,18 +686,18 @@ export function updateProposal(db: DatabaseSync, input: UpdateProposalInput): Pr
                WHERE name IN (${placeholders})
                  AND (project_id IS NULL OR project_id = ?)
              )`,
-        ).run(existing.id, ...toRemove, existing.projectId);
+        ).run(existingRow.id, ...toRemove, existingRow.project_id);
       }
     }
 
-    linkProposalSession(db, existing.id, input.session);
+    linkProposalSession(db, existingRow.id, input.session);
     db.exec("COMMIT");
   } catch (error) {
     db.exec("ROLLBACK");
     throw error;
   }
 
-  const updated = getProposalById(db, existing.id);
+  const updated = getProposalById(db, existingRow.id);
   if (!updated) {
     throw new HoshinError("INTERNAL_ERROR", "Proposal was updated but could not be reloaded.");
   }
@@ -769,6 +787,7 @@ export function listProposals(
          p.project_id,
          p.title,
          p.summary,
+         p.state_id,
          s.name AS state_name,
          s.kind AS state_kind,
          p.reason,
@@ -883,6 +902,7 @@ export function searchProposals(
          p.project_id,
          p.title,
          p.summary,
+         p.state_id,
          s.name AS state_name,
          s.kind AS state_kind,
          p.reason,

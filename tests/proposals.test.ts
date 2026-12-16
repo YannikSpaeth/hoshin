@@ -130,7 +130,13 @@ describe("proposals store", () => {
       });
       assert.equal(updated.sessions.length, 1);
 
-      // Second harness session links alongside the first; replacePayload wipes omitted keys
+      // Second harness session links alongside the first; replacePayload without payload fails
+      assert.throws(
+        () => updateProposal(store.db, { id: created.id, replacePayload: true }),
+        (err: unknown) => err instanceof HoshinError && err.code === "INVALID_INPUT",
+      );
+
+      // replacePayload with payload wipes omitted keys
       const replaced = updateProposal(store.db, {
         id: created.id,
         payload: { final_notes: "ready for GitHub" },
@@ -214,6 +220,25 @@ describe("proposals store", () => {
       });
       assert.equal(rejected.state, "rejected");
       assert.equal(rejected.reason, "Out of scope for v1");
+
+      // Unrelated update preserves existing state_id even if a project-scoped state shadows a global name
+      const globalProposal = createProposal(store.db, {
+        projectId: project.id,
+        title: "Keep global state",
+        summary: "Uses global raw state",
+        state: "raw",
+      });
+      createExplicitState(store.db, {
+        name: "raw",
+        kind: "parked",
+        projectId: project.id,
+      });
+      const renamed = updateProposal(store.db, {
+        id: globalProposal.id,
+        title: "Keep global state (renamed)",
+      });
+      assert.equal(renamed.state, "raw");
+      assert.equal(renamed.stateKind, "open");
     } finally {
       store.close();
     }
@@ -483,6 +508,25 @@ describe("proposals CLI integration", () => {
       const stPayload = JSON.parse(stCreate.stdout) as { scope: string; state: { name: string } };
       assert.equal(stPayload.scope, "global");
       assert.equal(stPayload.state.name, "triage_hold");
+
+      // Empty --payload is rejected instead of silently ignored
+      const badPayload = await invokeCli(
+        [
+          "proposal",
+          "create",
+          "--title",
+          "Bad payload",
+          "--summary",
+          "Should fail",
+          "--state",
+          "raw",
+          "--payload",
+          "",
+        ],
+        { dbPath, cwd: repoDir },
+      );
+      assert.equal(badPayload.code, 1);
+      assert.match(badPayload.stderr, /INVALID_JSON/);
 
       // Create proposal via CLI
       const created = await invokeCli(

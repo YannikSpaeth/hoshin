@@ -257,9 +257,10 @@ function runProposalCreate(args: readonly string[], ctx: HoshinCliContext): numb
 
   const projectId = resolveCliProjectId(ctx, parsed.values.project);
   const tags = splitTagFlags(parsed.values.tag);
-  const payload = parsed.values.payload
-    ? parseJsonObjectFlag(parsed.values.payload, "--payload")
-    : undefined;
+  const payload =
+    parsed.values.payload !== undefined
+      ? parseJsonObjectFlag(parsed.values.payload, "--payload")
+      : undefined;
 
   const proposal = createProposal(ctx.db.db, {
     projectId,
@@ -452,9 +453,10 @@ function runProposalUpdate(args: readonly string[], ctx: HoshinCliContext): numb
       : undefined;
   const addTags = splitTagFlags(parsed.values["add-tag"]);
   const removeTags = splitTagFlags(parsed.values["remove-tag"]);
-  const payload = parsed.values.payload
-    ? parseJsonObjectFlag(parsed.values.payload, "--payload")
-    : undefined;
+  const payload =
+    parsed.values.payload !== undefined
+      ? parseJsonObjectFlag(parsed.values.payload, "--payload")
+      : undefined;
 
   const proposal = updateProposal(ctx.db.db, {
     id,
