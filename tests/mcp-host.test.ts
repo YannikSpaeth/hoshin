@@ -62,6 +62,9 @@ describe("MCP host", () => {
         "proposal_list",
         "proposal_search",
         "proposal_update",
+        "session_list",
+        "session_register",
+        "session_update",
         "state_create",
       ]);
 
