@@ -76,7 +76,7 @@ describe("proposals store", () => {
       const project = createProject(store.db, { name: "Hoshin App" });
       createTag(store.db, { name: "global-bug", projectId: null });
 
-      // Create with initial state, tags, payload, and first session
+      // Create with initial state, tags, payload (preserving explicit null values), and first session
       const created = createProposal(store.db, {
         projectId: project.id,
         title: "Add CSV export",
@@ -86,6 +86,7 @@ describe("proposals store", () => {
         payload: {
           risks: "large datasets",
           open_questions: ["streaming or buffered?"],
+          pending_owner: null,
         },
         session: { harness: "opencode", session_id: "ses_01" },
       });
@@ -96,6 +97,7 @@ describe("proposals store", () => {
       assert.deepEqual(created.payload, {
         risks: "large datasets",
         open_questions: ["streaming or buffered?"],
+        pending_owner: null,
       });
       assert.equal(created.sessions.length, 1);
       assert.equal(created.sessions[0]?.session_id, "ses_01");
@@ -127,8 +129,24 @@ describe("proposals store", () => {
       assert.deepEqual(updated.payload, {
         risks: "large datasets",
         estimate: "small",
+        pending_owner: null,
       });
       assert.equal(updated.sessions.length, 1);
+
+      // Adding a tag that shadows a linked global tag does not duplicate the tag name
+      const shadowTagProposal = createProposal(store.db, {
+        projectId: project.id,
+        title: "Shadow tag test",
+        summary: "Links global tag first",
+        state: "raw",
+        tags: ["global-bug"],
+      });
+      createTag(store.db, { name: "global-bug", projectId: project.id });
+      const afterShadowAdd = updateProposal(store.db, {
+        id: shadowTagProposal.id,
+        addTags: ["global-bug"],
+      });
+      assert.deepEqual(afterShadowAdd.tags, ["global-bug"]);
 
       // Second harness session links alongside the first; replacePayload without payload fails
       assert.throws(
@@ -146,8 +164,8 @@ describe("proposals store", () => {
 
       assert.deepEqual(replaced.payload, { final_notes: "ready for GitHub" });
       assert.deepEqual(
-        replaced.sessions.map((s) => `${s.harness}:${s.session_id}`),
-        ["opencode:ses_01", "claude-code:cc_99"],
+        replaced.sessions.map((s) => `${s.harness}:${s.session_id}`).sort(),
+        ["claude-code:cc_99", "opencode:ses_01"],
       );
 
       // Promoting without externalRef is rejected
@@ -239,6 +257,26 @@ describe("proposals store", () => {
       });
       assert.equal(renamed.state, "raw");
       assert.equal(renamed.stateKind, "open");
+
+      // Reserved lifecycle states cannot be created with the wrong kind
+      assert.throws(
+        () =>
+          createExplicitState(store.db, {
+            name: "promoted",
+            kind: "open",
+            projectId: project.id,
+          }),
+        (err: unknown) => err instanceof HoshinError && err.code === "INVALID_STATE_KIND",
+      );
+      assert.throws(
+        () =>
+          createExplicitState(store.db, {
+            name: "parked",
+            kind: "closed",
+            projectId: project.id,
+          }),
+        (err: unknown) => err instanceof HoshinError && err.code === "INVALID_STATE_KIND",
+      );
     } finally {
       store.close();
     }

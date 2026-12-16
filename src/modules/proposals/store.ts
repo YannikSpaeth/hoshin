@@ -129,7 +129,7 @@ export interface CreateExplicitStateInput {
   readonly sortOrder?: number;
 }
 
-interface ProposalRow {
+interface ProposalSummaryRow {
   id: string;
   project_id: string;
   title: string;
@@ -139,9 +139,12 @@ interface ProposalRow {
   state_kind: StateKind;
   reason: string | null;
   external_ref: string | null;
-  payload_json: string;
   created_at: string;
   updated_at: string;
+}
+
+interface ProposalRow extends ProposalSummaryRow {
+  payload_json: string;
 }
 
 interface ProposalTagRow {
@@ -255,11 +258,31 @@ function resolveStateOrThrow(db: DatabaseSync, stateName: string, projectId: str
   return state;
 }
 
-function validateStateRequirementsByName(
+const REQUIRED_STATE_KINDS: Readonly<Record<string, StateKind>> = {
+  promoted: "closed",
+  rejected: "closed",
+  parked: "parked",
+};
+
+function assertValidReservedStateKind(stateName: string, stateKind: StateKind): void {
+  const requiredKind = REQUIRED_STATE_KINDS[stateName];
+  if (requiredKind && stateKind !== requiredKind) {
+    throw new HoshinError(
+      "INVALID_STATE_KIND",
+      `State "${stateName}" must have kind "${requiredKind}" (found "${stateKind}").`,
+      `Use kind "${requiredKind}" for "${stateName}", or choose a different state name.`,
+    );
+  }
+}
+
+function validateStateRequirements(
   stateName: string,
+  stateKind: StateKind,
   reason: string | null,
   externalRef: string | null,
 ): void {
+  assertValidReservedStateKind(stateName, stateKind);
+
   if (stateName === "promoted" && !externalRef) {
     throw new HoshinError(
       "EXTERNAL_REF_REQUIRED",
@@ -333,7 +356,7 @@ function loadSessionsForProposal(db: DatabaseSync, proposalId: string): Proposal
   }));
 }
 
-function mapSummaryRow(row: ProposalRow, tags: readonly string[]): ProposalSummary {
+function mapSummaryRow(row: ProposalSummaryRow, tags: readonly string[]): ProposalSummary {
   return {
     id: row.id,
     projectId: row.project_id,
@@ -417,6 +440,7 @@ export function createExplicitState(db: DatabaseSync, input: CreateExplicitState
   }
 
   const normalizedName = normalizeIdentifier(input.name, "state name");
+  assertValidReservedStateKind(normalizedName, input.kind);
 
   const duplicate =
     input.projectId === null
@@ -453,14 +477,14 @@ export function createProposal(db: DatabaseSync, input: CreateProposalInput): Pr
   const reason = normalizeOptionalText(input.reason);
   const externalRef = normalizeOptionalText(input.externalRef);
 
-  validateStateRequirementsByName(state.name, reason, externalRef);
+  validateStateRequirements(state.name, state.kind, reason, externalRef);
 
   let payload: ProposalPayload = {};
   if (input.payload !== undefined) {
     assertPlainObject(input.payload, "payload");
     const cleaned: ProposalPayload = {};
     for (const [key, value] of Object.entries(input.payload)) {
-      if (value !== undefined && value !== null) {
+      if (value !== undefined) {
         cleaned[key] = value;
       }
     }
@@ -553,69 +577,12 @@ export function getProposalById(db: DatabaseSync, id: string): ProposalDetail | 
 }
 
 export function updateProposal(db: DatabaseSync, input: UpdateProposalInput): ProposalDetail {
-  const existingRow = getProposalRowById(db, input.id);
-  if (!existingRow) {
-    throw new HoshinError(
-      "PROPOSAL_NOT_FOUND",
-      `Proposal "${input.id}" was not found.`,
-      "Call proposal_list or proposal_search to find a valid proposal id.",
-    );
-  }
-
-  const existingPayload = parsePayloadJson(existingRow.payload_json);
-  const nextTitle =
-    input.title !== undefined
-      ? normalizeRequiredText(input.title, "title")
-      : existingRow.title;
-  const nextSummary =
-    input.summary !== undefined
-      ? normalizeRequiredText(input.summary, "summary")
-      : existingRow.summary;
-  const resolvedState =
-    input.state !== undefined
-      ? resolveStateOrThrow(db, input.state, existingRow.project_id)
-      : null;
-  const nextStateId = resolvedState ? resolvedState.id : existingRow.state_id;
-  const nextStateName = resolvedState ? resolvedState.name : existingRow.state_name;
-  const nextReason =
-    input.reason !== undefined ? normalizeOptionalText(input.reason) : existingRow.reason;
-  const nextExternalRef =
-    input.externalRef !== undefined
-      ? normalizeOptionalText(input.externalRef)
-      : existingRow.external_ref;
-
-  validateStateRequirementsByName(nextStateName, nextReason, nextExternalRef);
-
   if (input.replacePayload && input.payload === undefined) {
     throw new HoshinError(
       "INVALID_INPUT",
       "replacePayload: true requires a payload object.",
       "Pass payload: {} to clear all keys, or omit replacePayload.",
     );
-  }
-
-  let nextPayload: ProposalPayload = existingPayload;
-  if (input.payload !== undefined) {
-    assertPlainObject(input.payload, "payload");
-    if (input.replacePayload) {
-      const replaced: ProposalPayload = {};
-      for (const [key, value] of Object.entries(input.payload)) {
-        if (value !== undefined) {
-          replaced[key] = value;
-        }
-      }
-      nextPayload = replaced;
-    } else {
-      const merged: ProposalPayload = { ...existingPayload };
-      for (const [key, value] of Object.entries(input.payload)) {
-        if (value === null) {
-          delete merged[key];
-        } else if (value !== undefined) {
-          merged[key] = value;
-        }
-      }
-      nextPayload = merged;
-    }
   }
 
   if (input.tags !== undefined && (input.addTags !== undefined || input.removeTags !== undefined)) {
@@ -626,10 +593,71 @@ export function updateProposal(db: DatabaseSync, input: UpdateProposalInput): Pr
     );
   }
 
-  const now = new Date().toISOString();
+  if (input.payload !== undefined) {
+    assertPlainObject(input.payload, "payload");
+  }
 
   db.exec("BEGIN IMMEDIATE");
   try {
+    const existingRow = getProposalRowById(db, input.id);
+    if (!existingRow) {
+      throw new HoshinError(
+        "PROPOSAL_NOT_FOUND",
+        `Proposal "${input.id}" was not found.`,
+        "Call proposal_list or proposal_search to find a valid proposal id.",
+      );
+    }
+
+    const existingPayload = parsePayloadJson(existingRow.payload_json);
+    const nextTitle =
+      input.title !== undefined
+        ? normalizeRequiredText(input.title, "title")
+        : existingRow.title;
+    const nextSummary =
+      input.summary !== undefined
+        ? normalizeRequiredText(input.summary, "summary")
+        : existingRow.summary;
+    const resolvedState =
+      input.state !== undefined
+        ? resolveStateOrThrow(db, input.state, existingRow.project_id)
+        : null;
+    const nextStateId = resolvedState ? resolvedState.id : existingRow.state_id;
+    const nextStateName = resolvedState ? resolvedState.name : existingRow.state_name;
+    const nextStateKind = resolvedState ? resolvedState.kind : existingRow.state_kind;
+    const nextReason =
+      input.reason !== undefined ? normalizeOptionalText(input.reason) : existingRow.reason;
+    const nextExternalRef =
+      input.externalRef !== undefined
+        ? normalizeOptionalText(input.externalRef)
+        : existingRow.external_ref;
+
+    validateStateRequirements(nextStateName, nextStateKind, nextReason, nextExternalRef);
+
+    let nextPayload: ProposalPayload = existingPayload;
+    if (input.payload !== undefined) {
+      if (input.replacePayload) {
+        const replaced: ProposalPayload = {};
+        for (const [key, value] of Object.entries(input.payload)) {
+          if (value !== undefined) {
+            replaced[key] = value;
+          }
+        }
+        nextPayload = replaced;
+      } else {
+        const merged: ProposalPayload = { ...existingPayload };
+        for (const [key, value] of Object.entries(input.payload)) {
+          if (value === null) {
+            delete merged[key];
+          } else if (value !== undefined) {
+            merged[key] = value;
+          }
+        }
+        nextPayload = merged;
+      }
+    }
+
+    const now = new Date().toISOString();
+
     db.prepare(
       `UPDATE proposals
        SET title = ?,
@@ -663,18 +691,6 @@ export function updateProposal(db: DatabaseSync, input: UpdateProposalInput): Pr
         insertLink.run(existingRow.id, tagId, now);
       }
     } else {
-      if (input.addTags && input.addTags.length > 0) {
-        const toAdd = normalizeTagList(input.addTags);
-        const insertLink = db.prepare(
-          `INSERT OR IGNORE INTO proposal_tags (proposal_id, tag_id, created_at)
-           VALUES (?, ?, ?)`,
-        );
-        for (const tagName of toAdd) {
-          const tagId = ensureTagForProject(db, tagName, existingRow.project_id);
-          insertLink.run(existingRow.id, tagId, now);
-        }
-      }
-
       if (input.removeTags && input.removeTags.length > 0) {
         const toRemove = normalizeTagList(input.removeTags);
         const placeholders = toRemove.map(() => "?").join(", ");
@@ -688,6 +704,25 @@ export function updateProposal(db: DatabaseSync, input: UpdateProposalInput): Pr
              )`,
         ).run(existingRow.id, ...toRemove, existingRow.project_id);
       }
+
+      if (input.addTags && input.addTags.length > 0) {
+        const existingLinkedNames = new Set(
+          loadTagsForProposals(db, [existingRow.id]).get(existingRow.id) ?? [],
+        );
+        const toAdd = normalizeTagList(input.addTags);
+        const insertLink = db.prepare(
+          `INSERT OR IGNORE INTO proposal_tags (proposal_id, tag_id, created_at)
+           VALUES (?, ?, ?)`,
+        );
+        for (const tagName of toAdd) {
+          if (existingLinkedNames.has(tagName)) {
+            continue;
+          }
+          const tagId = ensureTagForProject(db, tagName, existingRow.project_id);
+          insertLink.run(existingRow.id, tagId, now);
+          existingLinkedNames.add(tagName);
+        }
+      }
     }
 
     linkProposalSession(db, existingRow.id, input.session);
@@ -697,7 +732,7 @@ export function updateProposal(db: DatabaseSync, input: UpdateProposalInput): Pr
     throw error;
   }
 
-  const updated = getProposalById(db, existingRow.id);
+  const updated = getProposalById(db, input.id);
   if (!updated) {
     throw new HoshinError("INTERNAL_ERROR", "Proposal was updated but could not be reloaded.");
   }
@@ -792,7 +827,6 @@ export function listProposals(
          s.kind AS state_kind,
          p.reason,
          p.external_ref,
-         p.payload_json,
          p.created_at,
          p.updated_at
        FROM proposals p
@@ -801,7 +835,7 @@ export function listProposals(
        ORDER BY s.sort_order ASC, p.updated_at DESC
        LIMIT ?`,
     )
-    .all(...params, limit) as unknown as ProposalRow[];
+    .all(...params, limit) as unknown as ProposalSummaryRow[];
 
   const tagsMap = loadTagsForProposals(
     db,
@@ -907,7 +941,6 @@ export function searchProposals(
          s.kind AS state_kind,
          p.reason,
          p.external_ref,
-         p.payload_json,
          p.created_at,
          p.updated_at
        FROM proposals p
@@ -916,7 +949,7 @@ export function searchProposals(
        ORDER BY p.updated_at DESC
        LIMIT ?`,
     )
-    .all(...params, limit) as unknown as ProposalRow[];
+    .all(...params, limit) as unknown as ProposalSummaryRow[];
 
   const tagsMap = loadTagsForProposals(
     db,
