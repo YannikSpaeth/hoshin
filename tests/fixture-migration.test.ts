@@ -10,6 +10,7 @@ import {
   listBackups,
   loadDefaultMigrations,
   openDatabase,
+  PROPOSAL_STATE_IDS,
   verifyDatabaseIntegrity,
   type Migration,
 } from "../src/index.ts";
@@ -51,18 +52,19 @@ function assertV1DataIntact(db: DatabaseSync): void {
     [...FIXTURE_V1_PROJECT_PATHS],
   );
 
+  const seededStateIds = [
+    ...Object.values(DEFAULT_STATE_IDS),
+    ...Object.values(PROPOSAL_STATE_IDS),
+  ];
+  const seededPlaceholders = seededStateIds.map(() => "?").join(", ");
+
   const customStates = db
     .prepare(
       `SELECT id, project_id, name, kind, sort_order FROM states
-       WHERE id NOT IN (?, ?, ?, ?)
+       WHERE id NOT IN (${seededPlaceholders})
        ORDER BY id ASC`,
     )
-    .all(
-      DEFAULT_STATE_IDS.open,
-      DEFAULT_STATE_IDS.parked,
-      DEFAULT_STATE_IDS.done,
-      DEFAULT_STATE_IDS.dropped,
-    );
+    .all(...seededStateIds);
   assert.deepEqual(
     customStates.map((row) => ({ ...row })),
     [...FIXTURE_V1_CUSTOM_STATES],
@@ -127,10 +129,14 @@ describe("fixture database sequential migration integrity (v1 -> latest)", () =>
     const tempDbPath = path.join(tmpDir, "hoshin.db");
     fs.copyFileSync(FIXTURE_V1_PATH, tempDbPath);
 
+    const baseMigrations = loadDefaultMigrations();
+    const nextId = (offset: number, suffix: string) =>
+      `${String(baseMigrations.length + offset).padStart(4, "0")}_${suffix}`;
+
     const multiStepMigrations: Migration[] = [
-      ...loadDefaultMigrations(),
+      ...baseMigrations,
       {
-        id: "0002_sessions_create",
+        id: nextId(1, "sessions_create"),
         sql: `
           CREATE TABLE linked_sessions (
             id TEXT PRIMARY KEY,
@@ -142,7 +148,7 @@ describe("fixture database sequential migration integrity (v1 -> latest)", () =>
         `,
       },
       {
-        id: "0003_sessions_add_label",
+        id: nextId(2, "sessions_add_label"),
         sql: "ALTER TABLE linked_sessions ADD COLUMN label TEXT;",
       },
     ];
@@ -197,10 +203,11 @@ describe("fixture database sequential migration integrity (v1 -> latest)", () =>
     const tempDbPath = path.join(tmpDir, "hoshin.db");
     fs.copyFileSync(FIXTURE_V1_PATH, tempDbPath);
 
+    const baseMigrations = loadDefaultMigrations();
     const failingMigrations: Migration[] = [
-      ...loadDefaultMigrations(),
+      ...baseMigrations,
       {
-        id: "0002_broken_upgrade",
+        id: `${String(baseMigrations.length + 1).padStart(4, "0")}_broken_upgrade`,
         sql: `
           CREATE TABLE temp_partial (id TEXT PRIMARY KEY);
           INSERT INTO missing_table_boom VALUES ('fail');

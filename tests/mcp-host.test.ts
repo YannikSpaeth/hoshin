@@ -54,7 +54,16 @@ describe("MCP host", () => {
     try {
       const { tools } = await harness.client.listTools();
       const names = tools.map((t) => t.name).sort();
-      assert.deepEqual(names, ["project_list", "project_resolve"]);
+      assert.deepEqual(names, [
+        "project_list",
+        "project_resolve",
+        "proposal_create",
+        "proposal_get",
+        "proposal_list",
+        "proposal_search",
+        "proposal_update",
+        "state_create",
+      ]);
 
       const listTool = tools.find((t) => t.name === "project_list");
       const resolveTool = tools.find((t) => t.name === "project_resolve");

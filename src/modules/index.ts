@@ -1,4 +1,5 @@
 import { projectModule } from "./project/index.ts";
+import { proposalsModule } from "./proposals/index.ts";
 import type { HoshinModule } from "./types.ts";
 
 export {
@@ -17,6 +18,40 @@ export {
 } from "./types.ts";
 
 export { projectModule } from "./project/index.ts";
+export {
+  createExplicitState,
+  createProposal,
+  getProposalById,
+  getProposalCounts,
+  linkProposalSession,
+  listProposals,
+  PROPOSAL_SEARCH_FIELDS,
+  PROPOSAL_TOOLS,
+  proposalCliCommand,
+  proposalCreateTool,
+  proposalGetTool,
+  proposalListTool,
+  proposalSearchTool,
+  proposalsModule,
+  proposalUpdateTool,
+  searchProposals,
+  stateCliCommand,
+  stateCreateTool,
+  updateProposal,
+  type CreateExplicitStateInput,
+  type CreateProposalInput,
+  type ListProposalsOptions,
+  type ListProposalsResult,
+  type ProposalCounts,
+  type ProposalDetail,
+  type ProposalPayload,
+  type ProposalSearchField,
+  type ProposalSessionLink,
+  type ProposalSummary,
+  type SearchProposalsOptions,
+  type SearchProposalsResult,
+  type UpdateProposalInput,
+} from "./proposals/index.ts";
 
 /**
  * Static module registry.
@@ -25,4 +60,5 @@ export { projectModule } from "./project/index.ts";
  */
 export const DEFAULT_MODULES: readonly HoshinModule[] = [
   projectModule,
+  proposalsModule,
 ];

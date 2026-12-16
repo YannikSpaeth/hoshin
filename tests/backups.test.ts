@@ -62,10 +62,13 @@ describe("pre-migration and manual backups", () => {
         v1.close();
       }
 
+      const nextId = (offset: number, suffix: string) =>
+        `${String(baseMigrations.length + offset).padStart(4, "0")}_${suffix}`;
+
       const v2Migrations: Migration[] = [
         ...baseMigrations,
         {
-          id: "0002_notes_create",
+          id: nextId(1, "notes_create"),
           sql: `
             CREATE TABLE notes (
               id TEXT PRIMARY KEY,
@@ -123,10 +126,11 @@ describe("pre-migration and manual backups", () => {
         v1.close();
       }
 
+      const nextId = `${String(baseMigrations.length + 1).padStart(4, "0")}_should_not_run`;
       const v2Migrations: Migration[] = [
         ...baseMigrations,
         {
-          id: "0002_should_not_run",
+          id: nextId,
           sql: "CREATE TABLE never_created (id TEXT PRIMARY KEY);",
         },
       ];
@@ -156,12 +160,12 @@ describe("pre-migration and manual backups", () => {
         assert.deepEqual(fs.readdirSync(migDir), []);
       }
 
-      // Database should still be at 0001 with original data intact.
+      // Database should still be at base migrations with original data intact.
       const verify = await openDatabase({ dbPath, migrations: baseMigrations });
       try {
         assert.deepEqual(
           verify.getAppliedMigrations().map((m) => m.id),
-          ["0001_initial_core"],
+          baseMigrations.map((m) => m.id),
         );
         const tableCheck = verify.db
           .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'never_created'")
@@ -197,7 +201,8 @@ describe("pre-migration and manual backups", () => {
         assert.equal(fs.existsSync(exportPath), true);
 
         // Run 5 sequential migrations with maxMigrationBackups = 3.
-        for (let step = 2; step <= 6; step += 1) {
+        const startStep = migrations.length + 1;
+        for (let step = startStep; step < startStep + 5; step += 1) {
           const prefix = String(step).padStart(4, "0");
           migrations.push({
             id: `${prefix}_step_${step}`,
