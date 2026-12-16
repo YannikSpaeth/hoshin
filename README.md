@@ -22,7 +22,14 @@ Verify the binary:
 hoshin --version
 hoshin project init
 hoshin project list
+hoshin proposal create --title "Add export" --summary "Export proposals to CSV" --state raw
+hoshin proposal list
 ```
+
+## Modules
+
+- **`project`** (`project_list`, `project_resolve`, `hoshin project`): Project registration, local path mapping, and worktree-aware resolution.
+- **`proposals`** (`state_create`, `proposal_create`, `proposal_list`, `proposal_get`, `proposal_update`, `proposal_search`, `hoshin proposal`, `hoshin state`): Pre-ticket capture, triage (`raw`, `needs_info`, `ready`, `parked`, `rejected`, `promoted`, plus explicit custom states), flexible JSON notes, tag links, cross-state search, and multi-session `{ harness, session_id }` provenance.
 
 ### Connecting from OpenCode (or any stdio MCP client)
 
