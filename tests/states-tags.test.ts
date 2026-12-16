@@ -13,7 +13,7 @@ import {
 } from "../src/index.ts";
 
 describe("states", () => {
-  it("seeds the four default global states on a fresh database", async () => {
+  it("seeds the default global states on a fresh database", async () => {
     const store = await openDatabase({ dbPath: ":memory:" });
     try {
       const states = listStates(store.db);
@@ -21,8 +21,13 @@ describe("states", () => {
         states.map((s) => ({ name: s.name, kind: s.kind, projectId: s.projectId })),
         [
           { name: "open", kind: "open", projectId: null },
+          { name: "raw", kind: "open", projectId: null },
+          { name: "needs_info", kind: "open", projectId: null },
+          { name: "ready", kind: "open", projectId: null },
           { name: "parked", kind: "parked", projectId: null },
           { name: "done", kind: "closed", projectId: null },
+          { name: "rejected", kind: "closed", projectId: null },
+          { name: "promoted", kind: "closed", projectId: null },
           { name: "dropped", kind: "closed", projectId: null },
         ],
       );
@@ -48,7 +53,7 @@ describe("states", () => {
       const openStates = listStates(store.db, { projectId: project.id, kind: "open" });
       assert.deepEqual(
         openStates.map((s) => s.name),
-        ["open", "in review"],
+        ["open", "raw", "needs_info", "ready", "in review"],
       );
 
       const projectOnly = listStates(store.db, {

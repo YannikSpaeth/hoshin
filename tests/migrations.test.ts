@@ -18,13 +18,16 @@ describe("core database and sequential migrations", () => {
     const dbPath = path.join(tmpDir, "nested", "hoshin.db");
 
     try {
+      const defaultMigrations = loadDefaultMigrations();
       const store = await openDatabase({ dbPath });
       try {
         assert.equal(fs.existsSync(dbPath), true);
         assert.equal(store.lastBackup, null);
         const applied = store.getAppliedMigrations();
-        assert.equal(applied.length, 1);
-        assert.equal(applied[0]?.id, "0001_initial_core");
+        assert.deepEqual(
+          applied.map((m) => m.id),
+          defaultMigrations.map((m) => m.id),
+        );
       } finally {
         store.close();
       }
@@ -34,11 +37,12 @@ describe("core database and sequential migrations", () => {
   });
 
   it("treats re-running migrations on an already-current database as a safe no-op", async () => {
+    const defaultMigrations = loadDefaultMigrations();
     const store = await openDatabase({ dbPath: ":memory:" });
     try {
-      const secondRun = await store.applyMigrations(loadDefaultMigrations());
+      const secondRun = await store.applyMigrations(defaultMigrations);
       assert.deepEqual(secondRun, []);
-      assert.equal(store.getAppliedMigrations().length, 1);
+      assert.equal(store.getAppliedMigrations().length, defaultMigrations.length);
     } finally {
       store.close();
     }
@@ -46,6 +50,8 @@ describe("core database and sequential migrations", () => {
 
   it("applies incremental chronological migrations while preserving existing data", async () => {
     const baseMigrations = loadDefaultMigrations();
+    const nextId = (offset: number, suffix: string) =>
+      `${String(baseMigrations.length + offset).padStart(4, "0")}_${suffix}`;
     const store = await openDatabase({ dbPath: ":memory:", migrations: baseMigrations });
 
     try {
@@ -54,12 +60,14 @@ describe("core database and sequential migrations", () => {
         description: "Created on migration 0001",
       });
 
+      const step1Id = nextId(1, "scratch_create");
+      const step2Id = nextId(2, "scratch_add_summary");
       const v2Migrations: Migration[] = [
         ...baseMigrations,
         {
-          id: "0002_proposals_create",
+          id: step1Id,
           sql: `
-            CREATE TABLE proposals (
+            CREATE TABLE scratch_items (
               id TEXT PRIMARY KEY,
               project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
               title TEXT NOT NULL
@@ -67,20 +75,20 @@ describe("core database and sequential migrations", () => {
           `,
         },
         {
-          id: "0003_proposals_add_summary",
-          sql: "ALTER TABLE proposals ADD COLUMN summary TEXT;",
+          id: step2Id,
+          sql: "ALTER TABLE scratch_items ADD COLUMN summary TEXT;",
         },
       ];
 
       const newlyApplied = await store.applyMigrations(v2Migrations);
       assert.deepEqual(
         newlyApplied.map((m) => m.id),
-        ["0002_proposals_create", "0003_proposals_add_summary"],
+        [step1Id, step2Id],
       );
 
       assert.deepEqual(
         store.getAppliedMigrations().map((m) => m.id),
-        ["0001_initial_core", "0002_proposals_create", "0003_proposals_add_summary"],
+        [...baseMigrations.map((m) => m.id), step1Id, step2Id],
       );
 
       // Existing data from 0001 survives and can be referenced by new tables
@@ -89,13 +97,13 @@ describe("core database and sequential migrations", () => {
       assert.equal(preserved?.description, "Created on migration 0001");
 
       store.db
-        .prepare("INSERT INTO proposals (id, project_id, title, summary) VALUES (?, ?, ?, ?)")
-        .run("prop-1", project.id, "First proposal", "Preserved across upgrade");
+        .prepare("INSERT INTO scratch_items (id, project_id, title, summary) VALUES (?, ?, ?, ?)")
+        .run("item-1", project.id, "First item", "Preserved across upgrade");
 
       const row = store.db
-        .prepare("SELECT title, summary FROM proposals WHERE id = ?")
-        .get("prop-1") as { title: string; summary: string } | undefined;
-      assert.equal(row?.title, "First proposal");
+        .prepare("SELECT title, summary FROM scratch_items WHERE id = ?")
+        .get("item-1") as { title: string; summary: string } | undefined;
+      assert.equal(row?.title, "First item");
       assert.equal(row?.summary, "Preserved across upgrade");
     } finally {
       store.close();
@@ -131,10 +139,12 @@ describe("core database and sequential migrations", () => {
         /Invalid migration id/,
       );
 
+      const defaultMigrations = loadDefaultMigrations();
       await assert.rejects(
         () =>
           store.applyMigrations([
             { id: "0001_renamed_core", sql: "SELECT 1;" },
+            ...defaultMigrations.slice(1),
           ]),
         /Migration history mismatch/,
       );
@@ -152,7 +162,7 @@ describe("core database and sequential migrations", () => {
         store.applyMigrations([
           ...baseMigrations,
           {
-            id: "0002_partial_fail",
+            id: `${String(baseMigrations.length + 1).padStart(4, "0")}_partial_fail`,
             sql: `
               CREATE TABLE should_not_exist (id TEXT PRIMARY KEY);
               INSERT INTO non_existent_table VALUES ('boom');
@@ -163,7 +173,7 @@ describe("core database and sequential migrations", () => {
 
       assert.deepEqual(
         store.getAppliedMigrations().map((m) => m.id),
-        ["0001_initial_core"],
+        baseMigrations.map((m) => m.id),
       );
       const tableCheck = store.db
         .prepare(

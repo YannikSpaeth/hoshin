@@ -12,6 +12,14 @@ export const DEFAULT_STATE_IDS = {
   dropped: "00000000-0000-4000-8000-000000000004",
 } as const;
 
+export const PROPOSAL_STATE_IDS = {
+  raw: "00000000-0000-4000-8000-000000000005",
+  needs_info: "00000000-0000-4000-8000-000000000006",
+  ready: "00000000-0000-4000-8000-000000000007",
+  rejected: "00000000-0000-4000-8000-000000000008",
+  promoted: "00000000-0000-4000-8000-000000000009",
+} as const;
+
 export interface State {
   readonly id: string;
   readonly projectId: string | null;

@@ -82,6 +82,7 @@ export {
   DEFAULT_STATE_IDS,
   getStateByName,
   listStates,
+  PROPOSAL_STATE_IDS,
   STATE_KINDS,
   type CreateStateInput,
   type ListStatesOptions,

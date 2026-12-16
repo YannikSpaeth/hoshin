@@ -28,6 +28,30 @@ erDiagram
     TEXT created_at
     TEXT updated_at
   }
+  proposal_sessions {
+    TEXT id PK
+    TEXT proposal_id FK
+    TEXT harness
+    TEXT session_id
+    TEXT created_at
+  }
+  proposal_tags {
+    TEXT proposal_id PK,FK
+    TEXT tag_id PK,FK
+    TEXT created_at
+  }
+  proposals {
+    TEXT id PK
+    TEXT project_id FK
+    TEXT title
+    TEXT summary
+    TEXT state_id FK
+    TEXT reason
+    TEXT external_ref
+    TEXT payload_json
+    TEXT created_at
+    TEXT updated_at
+  }
   states {
     TEXT id PK
     TEXT project_id FK
@@ -47,8 +71,13 @@ erDiagram
   }
 
   projects ||--o{ project_paths : "project_id"
+  projects ||--o{ proposals : "project_id"
   projects |o--o{ states : "project_id"
   projects |o--o{ tags : "project_id"
+  proposals ||--o{ proposal_sessions : "proposal_id"
+  proposals ||--o{ proposal_tags : "proposal_id"
+  states ||--o{ proposals : "state_id"
+  tags ||--o{ proposal_tags : "tag_id"
 ```
 
 ## Tables
@@ -79,6 +108,65 @@ erDiagram
 | `description` | `TEXT` | Yes | — | — |
 | `created_at` | `TEXT` | No | — | — |
 | `updated_at` | `TEXT` | No | — | — |
+
+### `proposal_sessions`
+
+| Column | Type | Nullable | Default | Keys |
+| --- | --- | --- | --- | --- |
+| `id` | `TEXT` | No | — | PK |
+| `proposal_id` | `TEXT` | No | — | FK -> `proposals(id)` |
+| `harness` | `TEXT` | No | — | — |
+| `session_id` | `TEXT` | No | — | — |
+| `created_at` | `TEXT` | No | — | — |
+
+**Foreign keys:**
+- `proposal_id` -> `proposals(id)` (ON DELETE CASCADE)
+
+**Indexes:**
+- `idx_proposal_sessions_proposal_id` (on `proposal_id`)
+- `idx_proposal_sessions_unique` (UNIQUE on `proposal_id, harness, session_id`)
+
+### `proposal_tags`
+
+| Column | Type | Nullable | Default | Keys |
+| --- | --- | --- | --- | --- |
+| `proposal_id` | `TEXT` | No | — | PK, FK -> `proposals(id)` |
+| `tag_id` | `TEXT` | No | — | PK, FK -> `tags(id)` |
+| `created_at` | `TEXT` | No | — | — |
+
+**Foreign keys:**
+- `proposal_id` -> `proposals(id)` (ON DELETE CASCADE)
+- `tag_id` -> `tags(id)` (ON DELETE CASCADE)
+
+**Indexes:**
+- `idx_proposal_tags_tag_id` (on `tag_id`)
+
+### `proposals`
+
+| Column | Type | Nullable | Default | Keys |
+| --- | --- | --- | --- | --- |
+| `id` | `TEXT` | No | — | PK |
+| `project_id` | `TEXT` | No | — | FK -> `projects(id)` |
+| `title` | `TEXT` | No | — | — |
+| `summary` | `TEXT` | No | — | — |
+| `state_id` | `TEXT` | No | — | FK -> `states(id)` |
+| `reason` | `TEXT` | Yes | — | — |
+| `external_ref` | `TEXT` | Yes | — | — |
+| `payload_json` | `TEXT` | No | `'{}'` | — |
+| `created_at` | `TEXT` | No | — | — |
+| `updated_at` | `TEXT` | No | — | — |
+
+**Foreign keys:**
+- `project_id` -> `projects(id)` (ON DELETE CASCADE)
+- `state_id` -> `states(id)`
+
+**Check constraints:**
+- `json_valid(payload_json)`
+
+**Indexes:**
+- `idx_proposals_external_ref` (on `project_id, external_ref`) `WHERE external_ref IS NOT NULL`
+- `idx_proposals_project_state` (on `project_id, state_id`)
+- `idx_proposals_project_updated` (on `project_id, updated_at`)
 
 ### `states`
 
