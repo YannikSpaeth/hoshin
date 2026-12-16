@@ -193,6 +193,41 @@ function normalizeRequiredText(value: string, label: string): string {
   return trimmed;
 }
 
+function copyPayloadObject(source: ProposalPayload): ProposalPayload {
+  const target = Object.create(null) as ProposalPayload;
+  for (const [key, value] of Object.entries(source)) {
+    if (value !== undefined) {
+      Object.defineProperty(target, key, {
+        value,
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      });
+    }
+  }
+  return target;
+}
+
+function mergePayloadObject(
+  existing: ProposalPayload,
+  patch: ProposalPayload,
+): ProposalPayload {
+  const merged = copyPayloadObject(existing);
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === null) {
+      delete merged[key];
+    } else if (value !== undefined) {
+      Object.defineProperty(merged, key, {
+        value,
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      });
+    }
+  }
+  return merged;
+}
+
 function parsePayloadJson(raw: string): ProposalPayload {
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -244,7 +279,16 @@ function ensureProjectExists(db: DatabaseSync, projectId: string): void {
 
 function resolveStateOrThrow(db: DatabaseSync, stateName: string, projectId: string): State {
   const normalized = normalizeIdentifier(stateName, "state name");
-  const state = getStateByName(db, normalized, projectId);
+  const requiredKind = REQUIRED_STATE_KINDS.get(normalized);
+  let state = getStateByName(db, normalized, projectId);
+
+  if (state && requiredKind && state.kind !== requiredKind && state.projectId !== null) {
+    const globalFallback = getStateByName(db, normalized);
+    if (globalFallback && globalFallback.kind === requiredKind) {
+      state = globalFallback;
+    }
+  }
+
   if (!state) {
     const available = listStates(db, { projectId })
       .map((s) => `${s.name} (${s.kind})`)
@@ -258,14 +302,14 @@ function resolveStateOrThrow(db: DatabaseSync, stateName: string, projectId: str
   return state;
 }
 
-const REQUIRED_STATE_KINDS: Readonly<Record<string, StateKind>> = {
-  promoted: "closed",
-  rejected: "closed",
-  parked: "parked",
-};
+const REQUIRED_STATE_KINDS = new Map<string, StateKind>([
+  ["promoted", "closed"],
+  ["rejected", "closed"],
+  ["parked", "parked"],
+]);
 
 function assertValidReservedStateKind(stateName: string, stateKind: StateKind): void {
-  const requiredKind = REQUIRED_STATE_KINDS[stateName];
+  const requiredKind = REQUIRED_STATE_KINDS.get(stateName);
   if (requiredKind && stateKind !== requiredKind) {
     throw new HoshinError(
       "INVALID_STATE_KIND",
@@ -482,13 +526,7 @@ export function createProposal(db: DatabaseSync, input: CreateProposalInput): Pr
   let payload: ProposalPayload = {};
   if (input.payload !== undefined) {
     assertPlainObject(input.payload, "payload");
-    const cleaned: ProposalPayload = {};
-    for (const [key, value] of Object.entries(input.payload)) {
-      if (value !== undefined) {
-        cleaned[key] = value;
-      }
-    }
-    payload = cleaned;
+    payload = copyPayloadObject(input.payload);
   }
 
   const normalizedTags = input.tags ? normalizeTagList(input.tags) : [];
@@ -635,25 +673,9 @@ export function updateProposal(db: DatabaseSync, input: UpdateProposalInput): Pr
 
     let nextPayload: ProposalPayload = existingPayload;
     if (input.payload !== undefined) {
-      if (input.replacePayload) {
-        const replaced: ProposalPayload = {};
-        for (const [key, value] of Object.entries(input.payload)) {
-          if (value !== undefined) {
-            replaced[key] = value;
-          }
-        }
-        nextPayload = replaced;
-      } else {
-        const merged: ProposalPayload = { ...existingPayload };
-        for (const [key, value] of Object.entries(input.payload)) {
-          if (value === null) {
-            delete merged[key];
-          } else if (value !== undefined) {
-            merged[key] = value;
-          }
-        }
-        nextPayload = merged;
-      }
+      nextPayload = input.replacePayload
+        ? copyPayloadObject(input.payload)
+        : mergePayloadObject(existingPayload, input.payload);
     }
 
     const now = new Date().toISOString();

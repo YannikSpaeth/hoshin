@@ -277,6 +277,46 @@ describe("proposals store", () => {
           }),
         (err: unknown) => err instanceof HoshinError && err.code === "INVALID_STATE_KIND",
       );
+
+      // Object.prototype property names like "constructor" are not falsely treated as reserved
+      const ctorState = createExplicitState(store.db, {
+        name: "constructor",
+        kind: "open",
+        projectId: project.id,
+      });
+      assert.equal(ctorState.name, "constructor");
+
+      // Pre-existing v1 project state shadowing "promoted" with wrong kind falls back to global closed "promoted"
+      store.db
+        .prepare(
+          `INSERT INTO states (id, project_id, name, kind, sort_order, created_at, updated_at)
+           VALUES (?, ?, 'promoted', 'open', 5, ?, ?)`,
+        )
+        .run(
+          "11111111-1111-4000-8000-000000000099",
+          project.id,
+          new Date().toISOString(),
+          new Date().toISOString(),
+        );
+      const promotedFallback = updateProposal(store.db, {
+        id: globalProposal.id,
+        state: "promoted",
+        externalRef: "gh#99",
+      });
+      assert.equal(promotedFallback.state, "promoted");
+      assert.equal(promotedFallback.stateKind, "closed");
+
+      // Arbitrary JSON keys like "__proto__" round-trip cleanly on create and update
+      const protoPayload = JSON.parse('{"__proto__":"note","keep":1}') as Record<string, unknown>;
+      const protoProposal = createProposal(store.db, {
+        projectId: project.id,
+        title: "Proto payload",
+        summary: "Preserve arbitrary JSON keys",
+        state: "raw",
+        payload: protoPayload,
+      });
+      assert.equal(Object.prototype.hasOwnProperty.call(protoProposal.payload, "__proto__"), true);
+      assert.equal(protoProposal.payload["__proto__"], "note");
     } finally {
       store.close();
     }
