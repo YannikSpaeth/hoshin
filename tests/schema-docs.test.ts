@@ -16,11 +16,14 @@ describe("schema docs generator", () => {
 
     assert.match(markdown, /```mermaid\nerDiagram\n/);
     assert.match(markdown, /projects \|\|--o\{ project_paths : "project_id"/);
-    assert.match(markdown, /projects \|o--o\{ states : "project_id"/);
-    assert.match(markdown, /projects \|o--o\{ tags : "project_id"/);
+    assert.match(markdown, /projects \|\|--o\{ threads : "project_id"/);
+    assert.match(markdown, /threads \|\|--o\{ questions : "thread_id"/);
+    assert.match(markdown, /questions \|o--o\{ questions : "parent_id"/);
     assert.match(markdown, /### `projects`/);
-    assert.match(markdown, /`kind IN \('open', 'parked', 'closed'\)`/);
-    assert.match(markdown, /`idx_states_global_name` \(UNIQUE on `name`\) `WHERE project_id IS NULL`/);
+    assert.match(markdown, /### `threads`/);
+    assert.match(markdown, /### `questions`/);
+    assert.match(markdown, /`status IN \('open', 'active', 'parked', 'closed'\)`/);
+    assert.match(markdown, /`status IN \('open', 'answered', 'parked', 'synced'\)`/);
     assert.doesNotMatch(markdown, /### `schema_migrations`/);
     assert.doesNotMatch(markdown, /^\s+schema_migrations \{/m);
   });
@@ -35,9 +38,9 @@ describe("schema docs generator", () => {
     const withDataOnlyMigration: Migration[] = [
       ...baseMigrations,
       {
-        id: `${nextSeq}_seed_extra_state`,
-        sql: `INSERT INTO states (id, project_id, name, kind, sort_order, created_at, updated_at)
-              VALUES ('00000000-0000-4000-8000-000000000099', NULL, 'review', 'open', 15, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');`,
+        id: `${nextSeq}_seed_sample_project`,
+        sql: `INSERT INTO projects (id, slug, name, description, created_at, updated_at)
+              VALUES ('00000000-0000-4000-8000-000000000099', 'sample', 'Sample', NULL, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');`,
       },
     ];
 

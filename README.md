@@ -22,15 +22,13 @@ Verify the binary:
 hoshin --version
 hoshin project init
 hoshin project list
-hoshin proposal create --title "Add export" --summary "Export proposals to CSV" --state raw
-hoshin proposal list
+hoshin thread list
 ```
 
 ## Modules
 
 - **`project`** (`project_list`, `project_resolve`, `hoshin project`): Project registration, local path mapping, and worktree-aware resolution.
-- **`proposals`** (`state_create`, `proposal_create`, `proposal_list`, `proposal_get`, `proposal_update`, `proposal_search`, `hoshin proposal`, `hoshin state`): Pre-ticket capture, triage (`raw`, `needs_info`, `ready`, `parked`, `rejected`, `promoted`, plus explicit custom states), flexible JSON notes, tag links, cross-state search, and multi-session `{ harness, session_id }` provenance.
-- **`sessions`** (`session_register`, `session_list`, `session_update`, `hoshin session`): Role session registry with atomic per-project `PL #N` numbering, `PL -> FL` parent lineage, ticket links, flexible JSON notes, and combinable filter/sort search (metadata only, never chat transcripts).
+- **`threads`** (`thread_create`, `thread_list`, `thread_get`, `thread_update`, `question_upsert`, `hoshin thread`, `hoshin question`): Short-term conversational scratchpad threads (`open`, `active`, `parked`, `closed`) and nested local questions (`open`, `answered`, `parked`, `synced`) carried from Project Lead through external issues to Feature Lead.
 
 ### Connecting from OpenCode (or any stdio MCP client)
 
