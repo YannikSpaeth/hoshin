@@ -57,15 +57,11 @@ describe("MCP host", () => {
       assert.deepEqual(names, [
         "project_list",
         "project_resolve",
-        "proposal_create",
-        "proposal_get",
-        "proposal_list",
-        "proposal_search",
-        "proposal_update",
-        "session_list",
-        "session_register",
-        "session_update",
-        "state_create",
+        "question_upsert",
+        "thread_create",
+        "thread_get",
+        "thread_list",
+        "thread_update",
       ]);
 
       const listTool = tools.find((t) => t.name === "project_list");

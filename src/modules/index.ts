@@ -1,6 +1,5 @@
 import { projectModule } from "./project/index.ts";
-import { proposalsModule } from "./proposals/index.ts";
-import { sessionsModule } from "./sessions/index.ts";
+import { threadsModule } from "./threads/index.ts";
 import type { HoshinModule } from "./types.ts";
 
 export {
@@ -20,78 +19,54 @@ export {
 
 export { projectModule } from "./project/index.ts";
 export {
-  createExplicitState,
-  createProposal,
-  getProposalById,
-  getProposalCounts,
-  linkProposalSession,
-  listProposals,
-  PROPOSAL_SEARCH_FIELDS,
-  PROPOSAL_TOOLS,
-  proposalCliCommand,
-  proposalCreateTool,
-  proposalGetTool,
-  proposalListTool,
-  proposalSearchTool,
-  proposalsModule,
-  proposalUpdateTool,
-  searchProposals,
-  stateCliCommand,
-  stateCreateTool,
-  updateProposal,
-  type CreateExplicitStateInput,
-  type CreateProposalInput,
-  type ListProposalsOptions,
-  type ListProposalsResult,
-  type ProposalCounts,
-  type ProposalDetail,
-  type ProposalPayload,
-  type ProposalSearchField,
-  type ProposalSessionLink,
-  type ProposalSummary,
-  type SearchProposalsOptions,
-  type SearchProposalsResult,
-  type UpdateProposalInput,
-} from "./proposals/index.ts";
-
-export {
-  FEATURE_LEAD_ROLE,
-  getSessionById,
-  getSessionCounts,
-  listSessions,
-  PROJECT_LEAD_ROLE,
-  registerSession,
-  SESSION_SORT_DIRECTIONS,
-  SESSION_SORT_FIELDS,
-  SESSION_STATUSES,
-  SESSION_TOOLS,
-  sessionCliCommand,
-  sessionListTool,
-  sessionRegisterTool,
-  sessionsModule,
-  sessionUpdateTool,
-  updateSession,
-  type ListSessionsOptions,
-  type ListSessionsResult,
-  type RegisterSessionInput,
-  type RegisterSessionResult,
-  type SessionCounts,
-  type SessionPayload,
-  type SessionRecord,
-  type SessionSortDirection,
-  type SessionSortField,
-  type SessionStatus,
-  type UpdateSessionInput,
-  type UpdateSessionResult,
-} from "./sessions/index.ts";
+  createThread,
+  getQuestionCounts,
+  getThread,
+  getThreadCounts,
+  listThreads,
+  QUESTION_SORT_FIELDS,
+  QUESTION_STATUS_FILTERS,
+  QUESTION_STATUSES,
+  questionCliCommand,
+  questionUpsertTool,
+  SORT_DIRECTIONS,
+  THREAD_LIST_STATUS_FILTERS,
+  THREAD_SORT_FIELDS,
+  THREAD_STATUSES,
+  THREAD_TOOLS,
+  threadCliCommand,
+  threadCreateTool,
+  threadGetTool,
+  threadListTool,
+  threadsModule,
+  threadUpdateTool,
+  updateThread,
+  upsertQuestion,
+  type CreateThreadInput,
+  type GetThreadOptions,
+  type GetThreadResult,
+  type JsonObject,
+  type ListThreadsOptions,
+  type ListThreadsResult,
+  type QuestionCounts,
+  type QuestionRecord,
+  type QuestionSortField,
+  type QuestionStatus,
+  type QuestionStatusFilter,
+  type SortDirection,
+  type ThreadCounts,
+  type ThreadListStatusFilter,
+  type ThreadRecord,
+  type ThreadSortField,
+  type ThreadStatus,
+  type UpdateThreadInput,
+  type UpsertQuestionInput,
+  type UpsertQuestionResult,
+} from "./threads/index.ts";
 
 /**
  * Static module registry.
  * Adding or removing a capability module touches only its folder under `src/modules/<name>/`
  * and this array (plus any numbered SQL migration in `migrations/` if it adds tables).
  */
-export const DEFAULT_MODULES: readonly HoshinModule[] = [
-  projectModule,
-  proposalsModule,
-  sessionsModule,
-];
+export const DEFAULT_MODULES: readonly HoshinModule[] = [projectModule, threadsModule];

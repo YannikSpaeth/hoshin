@@ -77,24 +77,3 @@ export {
   type ResolvedProject,
   type ResolveProjectOptions,
 } from "./projects.ts";
-export {
-  createState,
-  DEFAULT_STATE_IDS,
-  getStateByName,
-  listStates,
-  PROPOSAL_STATE_IDS,
-  STATE_KINDS,
-  type CreateStateInput,
-  type ListStatesOptions,
-  type State,
-  type StateKind,
-} from "./states.ts";
-export {
-  createTag,
-  deleteTag,
-  getTagByName,
-  listTags,
-  type CreateTagInput,
-  type ListTagsOptions,
-  type Tag,
-} from "./tags.ts";
