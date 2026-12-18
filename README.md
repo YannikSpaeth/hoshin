@@ -1,91 +1,166 @@
 # Hoshin
 
-A modular MCP toolset for working with coding agents in roles: a Project Lead, Feature Leads and workers.
+**A local scratchpad for the conversations behind your code.**
 
-Any fresh agent session can take on a role through a small skill. The MCP server keeps the shared state, so no single chat has to remember everything. Data stays in a local folder, outside the agent and outside this repo.
+[![Node.js](https://img.shields.io/badge/Node.js-24%2B-417e38?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![SQLite](https://img.shields.io/badge/SQLite-003b57?style=flat-square&logo=sqlite&logoColor=white)](https://sqlite.org/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-64748b?style=flat-square)](LICENSE)
 
-Status: early. Nothing is stable yet.
+Hoshin keeps track of unfinished ideas, open questions, and decisions across coding agent sessions. Start a fresh chat, even in a different agent, and pick up where you left off.
 
-## Quick Start (CLI & MCP)
+[Why Hoshin?](#why-hoshin) · [How it works](#how-it-works) · [Quick start](#quick-start) · [Docs & internals](#docs--internals)
 
-Requires Node.js 24+. Install locally or globally instead of `npx -y` for fast startup and offline reliability (especially on Windows):
+## Why Hoshin?
+
+You spend an hour talking through five features. Two sound promising, one needs more thought, and somewhere in the middle you made an important decision about backwards compatibility.
+
+Tomorrow, you open a fresh chat. How much of that conversation do you want to repeat?
+
+GitHub Issues and Linear are great for work you've committed to. They're awkward places to keep half-formed ideas and twenty small questions about a single feature.
+
+Hoshin gives you somewhere to work through those questions. Your agent puts the agreed scope in your issue tracker, and the working notes stay local.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A("Brain dump") --> B["Project Lead<br/>Threads &amp; questions"]
+    B --> C["External issue<br/>Agreed scope"]
+    C --> D["Feature Lead<br/>Technical questions"]
+    D --> E("Ship &amp; close")
+
+    style B fill:#dbeafe,stroke:#3b82f6,color:#1e3a8a
+    style C fill:#f1f5f9,stroke:#94a3b8,color:#334155
+    style D fill:#dbeafe,stroke:#3b82f6,color:#1e3a8a
+    style E fill:#dcfce7,stroke:#22c55e,color:#14532d
+```
+
+1. The **Project Lead** sorts your ideas into threads and helps you answer open questions.
+2. Once you agree on scope, the agent creates an issue in your tracker and links it to the thread.
+3. The **Feature Lead** picks up the same thread in a fresh session to work through technical decisions.
+4. When the feature ships, the agent updates the issue and closes the thread.
+
+### Example: CSV export
+
+You start with a rough idea:
+
+> We should support CSV exports. Maybe JSON too. People need to export filtered results, but I'm not sure what to do with hidden columns. Also, the search box is painfully slow.
+
+The Project Lead creates two threads. You set the search problem aside and work through the export questions.
+
+| Question | Decision |
+| :--- | :--- |
+| Which formats should we support? | CSV first. Revisit JSON after launch. |
+| Should exports respect active filters? | Yes. |
+| What about hidden columns? | Export only visible columns. |
+
+The resulting issue is short:
+
+> **Export filtered results to CSV**
+>
+> Let users download the current filtered results as a CSV file. Include only visible columns. JSON export is outside the initial scope.
+
+Later, the Feature Lead opens the same thread and asks: *Should large exports stream directly to disk?*
+
+You can get straight to that question without explaining the feature again.
+
+## Quick start
+
+Requires **Node.js 24+** and npm.
+
+### 1. Build and link
 
 ```bash
-npm install
+git clone https://github.com/YannikSpaeth/hoshin.git
+cd hoshin
+npm ci
 npm run build
 npm link
 ```
 
-Verify the binary:
+### 2. Register the MCP server
+
+Configure your client to launch `hoshin mcp` as a local stdio server.
+
+<details>
+<summary><strong>OpenCode</strong></summary>
 
 ```bash
-hoshin --version
-hoshin project init
-hoshin project list
-hoshin thread list
+opencode mcp add --global hoshin -- hoshin mcp
+opencode mcp list
 ```
 
-## Modules
+</details>
 
-- **`project`** (`project_list`, `project_resolve`, `hoshin project`): Project registration, local path mapping, and worktree-aware resolution.
-- **`threads`** (`thread_create`, `thread_list`, `thread_get`, `thread_update`, `question_upsert`, `hoshin thread`, `hoshin question`): Short-term conversational scratchpad threads (`open`, `active`, `parked`, `closed`) and nested local questions (`open`, `answered`, `parked`, `synced`) carried from Project Lead through external issues to Feature Lead.
+<details>
+<summary><strong>Claude Code</strong></summary>
 
-### Connecting from OpenCode (or any stdio MCP client)
+```bash
+claude mcp add --scope user hoshin -- hoshin mcp
+```
 
-Add Hoshin as a local stdio MCP server:
+</details>
+
+<details>
+<summary><strong>Codex</strong></summary>
+
+```bash
+codex mcp add hoshin -- hoshin mcp
+```
+
+</details>
+
+<details>
+<summary><strong>Cursor and other stdio MCP clients</strong></summary>
+
+Merge this entry into your global MCP configuration. For Cursor, use `~/.cursor/mcp.json`.
 
 ```json
 {
-  "mcp": {
-    "servers": {
-      "hoshin": {
-        "type": "local",
-        "command": ["hoshin", "mcp"]
-      }
+  "mcpServers": {
+    "hoshin": {
+      "command": "hoshin",
+      "args": ["mcp"]
     }
   }
 }
 ```
 
-## Architecture & Modules
+</details>
 
-Hoshin separates core storage (`src/core/`), capability modules (`src/modules/<name>/`), the MCP host (`src/mcp/`), and the CLI host (`src/cli/`).
+### 3. Install the global skills
 
-- Adding or removing a module touches only its folder under `src/modules/<name>/` and the static `DEFAULT_MODULES` list in `src/modules/index.ts` (plus a numbered SQL file in `migrations/` if it needs new tables).
-- See [`docs/mcp-design.md`](docs/mcp-design.md) for the module contract, session capture rules, and MCP tool design patterns.
+Copy the skill directories from [`skills/`](skills/) into your agent's global skills directory. Roles and conversation style stay separate so you can stack them or use them on their own:
 
-## Local Storage
+- [`hoshin-flow`](skills/hoshin-flow/SKILL.md): Flow-state questioning and silent scratchpad tracking (stack with a role or use standalone).
+- [`hoshin-pl`](skills/hoshin-pl/SKILL.md): Project Lead for capturing ideas, shaping scope, and preparing issues.
+- [`hoshin-fl`](skills/hoshin-fl/SKILL.md): Feature Lead for picking up threads, technical planning, and delivery.
 
-Hoshin stores all shared state in a single local SQLite database outside project git repositories (using Node 24's built-in `node:sqlite`, with no native build dependencies).
+| Agent | Global skills directory |
+| :--- | :--- |
+| OpenCode | `~/.config/opencode/skills/` |
+| Claude Code | `~/.claude/skills/` |
+| Codex | `~/.agents/skills/` |
+| Cursor | `~/.cursor/skills/` |
 
-Default database location:
+### 4. Start a conversation
 
-- **Windows:** `%LOCALAPPDATA%\hoshin\hoshin.db`
-- **macOS:** `~/Library/Application Support/hoshin/hoshin.db`
-- **Linux:** `${XDG_DATA_HOME:-~/.local/share}/hoshin/hoshin.db`
+Open your coding agent in the project you want to work on:
 
-Set `HOSHIN_DB_PATH` to override the location (for example, in tests or portable setups).
+> Use hoshin-pl and hoshin-flow. I have a few ideas for this project. Help me sort them into threads and work through the open questions.
 
-## Database Migrations
+When you're ready to implement a feature, start a fresh session:
 
-Migrations live in `migrations/` as one chronological sequence of plain `.sql` files (`0001_initial_core.sql`, `0002_<area>_<change>.sql`, ...).
+> Use hoshin-fl and hoshin-flow. Pick up the CSV export thread, review the linked issue, and walk me through the remaining technical decisions.
 
-- Never edit an already-applied migration; add the next numbered file.
-- Applied migrations are tracked in `schema_migrations` and run automatically in order inside transactions when opening the database.
-- Before applying pending migrations to an existing database, Hoshin automatically creates a timestamped backup in `backups/migrations/` next to `hoshin.db`. See [`docs/recovery.md`](docs/recovery.md) for verification and restore steps.
-- Live schema reference and ER diagram: [`docs/schema.md`](docs/schema.md) (regenerate after adding a migration with `npm run docs:schema`).
+You can also load `hoshin-flow` on its own for architecture, planning, or learning conversations outside a full role workflow.
 
-## Development
+## Docs & internals
 
-Requires Node.js 24+.
+- [Database schema](docs/schema.md): Generated reference for the SQLite database.
+- [MCP design](docs/mcp-design.md): Tool conventions and design decisions.
+- [Recovery guide](docs/recovery.md): Verify backups and restore your data.
+- [Contributing](CONTRIBUTING.md): Development setup and contribution guidelines.
 
-```bash
-npm install
-npm run typecheck
-npm run build
-npm test
-```
-
-## License
-
-MIT
+Hoshin stores working notes locally, outside your repositories, and never saves chat transcripts. Licensed under [MIT](LICENSE).
