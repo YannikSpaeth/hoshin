@@ -21,7 +21,7 @@ npm test
 1. Fork the repository and create a branch off `main`.
 2. Keep each PR focused on one clear outcome.
 3. Update any affected docs in the same PR while the context is fresh.
-4. Make sure `npm run typecheck`, `npm run build`, and `npm test` pass locally.
+4. Make sure `npm run typecheck`, `npm run build`, `npm test`, and `npm run docs:schema:check` pass locally.
 5. Open a pull request against `main` with a clear title and a short summary of what changed and why.
 
 Pull requests are squash-merged, so the PR title becomes the commit message on `main`.
@@ -34,7 +34,8 @@ Pull requests are squash-merged, so the PR title becomes the commit message on `
 
 ## Schema migrations
 
-- Add new `.sql` migrations directly under `migrations/` using the next sequential 4-digit prefix (e.g. `0002_proposals_create.sql`).
+- Add new `.sql` migrations directly under `migrations/` using the next sequential 4-digit prefix (e.g. `0005_<area>_<change>.sql`).
+- After adding a migration that changes the schema, run `npm run docs:schema` to regenerate `docs/schema.md`.
 - Never modify an already-merged migration file.
 - Before merging a PR that adds a migration, update the branch with the latest `main` and re-run all tests so the full migration sequence is verified end to end.
 

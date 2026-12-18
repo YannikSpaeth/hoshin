@@ -11,7 +11,7 @@ A module exports a plain `HoshinModule` object:
 - `name` (required): unique module identifier.
 - `description` / `instructions` (optional): brief server guidance merged into the MCP server instructions.
 - `tools` (optional): transport-agnostic tool definitions created with `defineTool(...)`.
-- `prompts` (optional): MCP prompt definitions.
+- `prompts` (optional): MCP prompt definitions (kept as an extension point; built-in roles ship as plain Markdown skills under `skills/`).
 - `resources` (optional): MCP static resource definitions.
 - `cliCommands` (optional): top-level CLI commands exposed by `hoshin <command>`.
 

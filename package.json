@@ -1,8 +1,21 @@
 {
   "name": "hoshin",
-  "version": "0.0.1",
-  "description": "A modular MCP toolset for working with coding agents in roles.",
+  "version": "0.1.0",
+  "description": "A local scratchpad MCP server and CLI for coding agent conversations.",
   "license": "MIT",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "ai-agents",
+    "coding-agents",
+    "sqlite",
+    "typescript",
+    "developer-tools"
+  ],
+  "homepage": "https://github.com/YannikSpaeth/hoshin#readme",
+  "bugs": {
+    "url": "https://github.com/YannikSpaeth/hoshin/issues"
+  },
   "type": "module",
   "engines": {
     "node": ">=24"
@@ -15,6 +28,7 @@
   "files": [
     "dist",
     "migrations",
+    "skills",
     "README.md",
     "LICENSE"
   ],
