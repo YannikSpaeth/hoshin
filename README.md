@@ -131,7 +131,7 @@ Merge this entry into your global MCP configuration. For Cursor, use `~/.cursor/
 
 ### 3. Install the global skills
 
-Copy the skill directories from [`skills/`](skills/) into your agent's global skills directory. Roles and conversation style stay separate so you can stack them or use them on their own:
+Copy or symlink the skill directories from [`skills/`](skills/) into `~/.agents/skills/` so one shared folder works across OpenCode, Codex, Cursor, and GitHub Copilot (for Claude Code, install them into `~/.claude/skills/` instead). Roles and conversation style stay separate so you can stack them or use them on their own:
 
 - [`hoshin-flow`](skills/hoshin-flow/SKILL.md): Flow-state questioning and silent scratchpad tracking (stack with a role or use standalone).
 - [`hoshin-pl`](skills/hoshin-pl/SKILL.md): Project Lead for capturing ideas, shaping scope, and preparing issues.
@@ -139,10 +139,8 @@ Copy the skill directories from [`skills/`](skills/) into your agent's global sk
 
 | Agent | Global skills directory |
 | :--- | :--- |
-| OpenCode | `~/.config/opencode/skills/` |
+| OpenCode, Codex, Cursor, GitHub Copilot | `~/.agents/skills/` *(shared)* |
 | Claude Code | `~/.claude/skills/` |
-| Codex | `~/.agents/skills/` |
-| Cursor | `~/.cursor/skills/` |
 
 ### 4. Start a conversation
 
